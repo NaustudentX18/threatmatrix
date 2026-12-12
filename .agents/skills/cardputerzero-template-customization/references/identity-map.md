@@ -5,9 +5,9 @@ Treat these values as related but distinct:
 | Value | Typical form | Purpose |
 | --- | --- | --- |
 | Display name | `Threat Matrix` | Launcher and package filename. |
-| Project/executable name | `threat-matrix` | CMake target and installed binary. |
-| Upload package name | `threat-matrix` | `app-builder.json` upload identifier. |
-| Config identity | `template-app` | Config filename and per-user directory. |
+| Project/executable name | `threatmatrix` | CMake target and installed binary. |
+| Upload package name | `threatmatrix` | `app-builder.json` upload identifier. |
+| Config identity | `threatmatrix` | Config filename and per-user directory. |
 | Icon basename | `template` | Runtime and APPLaunch images. |
 
 Do not force one spelling onto every surface. Resolve the intended value for each contract.

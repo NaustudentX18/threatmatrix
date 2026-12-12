@@ -1,0 +1,34 @@
+# NOTICE — upstream attribution and provenance
+
+Threat Matrix is a Cardputer Zero port of the HaleHound-CYD wireless audit
+suite. It is an independent reimplementation on the Linux radio stack
+(nl80211/mac80211, BlueZ), not a redistribution of upstream binaries.
+
+## Upstream
+
+| Project | Copyright | License | Relationship |
+| --- | --- | --- | --- |
+| HaleHound-CYD | © 2026 Jesse C. Hale | MIT | Menu tree, module set, screen flows and loot formats are the fidelity target. |
+| ESP32-DIV | © 2023 CiferTech | MIT | Original project HaleHound-CYD derives from. |
+| CardputerZero Template | © 2026 M5Stack Technology CO LTD / M5Stack CardputerZero Community | MIT | LVGL + CMake application scaffolding this repo started from. |
+
+## What has and has not been taken from upstream
+
+- **Taken:** the module/menu taxonomy (see `docs/ROADMAP.md`) and the product
+  name "Threat Matrix" as chosen for this port.
+- **Not taken:** no upstream source code has been copied into this repository.
+  The official HaleHound-CYD v4.x releases publish no source; the fidelity
+  target is the v4.1.6 menu tree plus UI strings recovered from the official
+  v4.0 firmware images. The v3.5.5 community fork was read as a behavioural
+  reference only.
+- **Consequence:** any module implemented here is original code written against
+  the Linux APIs. Where behaviour is reconstructed rather than ported, the
+  module's doc comment must say so.
+
+## Obligations
+
+- Keep the copyright lines above in `LICENSE` and in the in-app About screen.
+- Keep the authorized-use notice (`docs/ETHICS.md`) in the app and in any
+  distribution of it.
+- Do not present this port as the official HaleHound firmware, and do not
+  ship upstream binaries under this project's name.

@@ -16,7 +16,7 @@
 #include <utility>
 
 #ifndef APP_NAME
-#define APP_NAME "threat-matrix"
+#define APP_NAME "threatmatrix"
 #endif
 
 #ifndef APP_CMAKE_ASSETS_ROOT
