@@ -8,6 +8,7 @@
 
 #include "asset_manager.h"
 #include "base_viewmodel.h"
+#include "settings_store.h"
 #include "shell_context.h"
 
 #include "lvgl.h"
@@ -22,7 +23,9 @@ namespace app {
 // false so the shell can show the exit hint.
 class ScreenManager : public screen::Navigator {
 public:
-    ScreenManager(viewmodel::BaseViewModel& view_model, AssetManager& assets);
+    ScreenManager(viewmodel::BaseViewModel& view_model,
+                  AssetManager& assets,
+                  SettingsStore& settings);
     ~ScreenManager() override;
 
     ScreenManager(const ScreenManager&) = delete;
@@ -45,6 +48,7 @@ private:
 
     viewmodel::BaseViewModel& view_model_;
     AssetManager& assets_;
+    SettingsStore& settings_;
     std::vector<std::unique_ptr<screen::BaseScreen>> stack_;
 };
 

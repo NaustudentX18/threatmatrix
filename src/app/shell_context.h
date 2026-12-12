@@ -12,6 +12,7 @@
 
 namespace app {
 class AssetManager;
+class SettingsStore;
 }
 
 namespace viewmodel {
@@ -37,6 +38,7 @@ struct ShellContext {
     viewmodel::BaseViewModel& view_model;
     app::AssetManager& assets;
     Navigator& navigator;
+    app::SettingsStore& settings;
 };
 
 // What a module screen is handed at construction.
@@ -44,6 +46,7 @@ struct ModuleContext {
     viewmodel::BaseViewModel& view_model;
     app::AssetManager& assets;
     Navigator& navigator;
+    app::SettingsStore& settings;
     const model::ModuleDescriptor& descriptor;
 };
 

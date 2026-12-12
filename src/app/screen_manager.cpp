@@ -16,8 +16,10 @@
 
 namespace app {
 
-ScreenManager::ScreenManager(viewmodel::BaseViewModel& view_model, AssetManager& assets)
-    : view_model_(view_model), assets_(assets) {
+ScreenManager::ScreenManager(viewmodel::BaseViewModel& view_model,
+                             AssetManager& assets,
+                             SettingsStore& settings)
+    : view_model_(view_model), assets_(assets), settings_(settings) {
 }
 
 ScreenManager::~ScreenManager() {
@@ -41,12 +43,12 @@ void ScreenManager::start() {
         return;
     }
 
-    screen::ShellContext context{view_model_, assets_, *this};
+    screen::ShellContext context{view_model_, assets_, *this, settings_};
     push(std::make_unique<screen::RootScreen>(context));
 }
 
 void ScreenManager::push_category(std::size_t category_index) {
-    screen::ShellContext context{view_model_, assets_, *this};
+    screen::ShellContext context{view_model_, assets_, *this, settings_};
     push(std::make_unique<screen::CategoryScreen>(context, category_index));
 }
 
@@ -64,7 +66,7 @@ void ScreenManager::push_module(std::size_t category_index, std::size_t module_i
         return;
     }
 
-    screen::ModuleContext context{view_model_, assets_, *this, descriptor};
+    screen::ModuleContext context{view_model_, assets_, *this, settings_, descriptor};
     push(descriptor.factory(context));
 }
 
@@ -74,12 +76,12 @@ void ScreenManager::push_shell_entry(std::size_t entry_index) {
         return;
     }
 
-    screen::ShellContext context{view_model_, assets_, *this};
+    screen::ShellContext context{view_model_, assets_, *this, settings_};
     push(entries[entry_index].factory(context));
 }
 
 void ScreenManager::push_first_run(std::function<void()> on_acknowledge) {
-    screen::ShellContext context{view_model_, assets_, *this};
+    screen::ShellContext context{view_model_, assets_, *this, settings_};
     push(std::make_unique<screen::FirstRunScreen>(context, std::move(on_acknowledge)));
 }
 

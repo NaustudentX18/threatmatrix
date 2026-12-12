@@ -315,7 +315,7 @@ int Application::run() {
     settings.add_listener(apply_settings);
     apply_settings(settings.settings());
 
-    ScreenManager screen_manager(view_model, assets);
+    ScreenManager screen_manager(view_model, assets, settings);
     screen_manager.start();
     ShortcutController shortcuts(view_model, assets, screen_manager, blanker);
 
