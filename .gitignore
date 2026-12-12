@@ -151,3 +151,6 @@ TODO
 
 # Wiki
 wiki
+
+# Agent worktrees
+.worktrees/
