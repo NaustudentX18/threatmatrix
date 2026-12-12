@@ -6,19 +6,18 @@
 
 #pragma once
 
+#include "settings.h"
+
 #include <string>
 
 namespace app {
 
-struct ApplicationConfig {
-    bool dark_mode = false;
-};
+// Reads the settings file. Missing file is not an error: settings keep their
+// defaults and the function returns false with an explanatory error. An
+// invalid value for a known key is an error.
+bool load_settings(const std::string& path, model::Settings& settings, std::string& error);
 
-bool load_application_config(const std::string& path,
-                             ApplicationConfig& config,
-                             std::string& error);
-bool save_application_config(const std::string& path,
-                             const ApplicationConfig& config,
-                             std::string& error);
+// Writes the settings back, preserving comments and unknown keys in the file.
+bool save_settings(const std::string& path, const model::Settings& settings, std::string& error);
 
 } // namespace app

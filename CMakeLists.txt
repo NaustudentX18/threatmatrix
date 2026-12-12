@@ -629,5 +629,34 @@ target_link_libraries(${PROJECT_NAME}
         ${PROJECT_NAME}_viewmodel
 )
 
+# ====================================================
+# Unit tests (host only)
+# ====================================================
+if(USE_DESKTOP)
+    enable_testing()
+
+    file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp"
+    )
+
+    add_executable(${PROJECT_NAME}_tests
+        ${TEST_SOURCES}
+    )
+
+    target_include_directories(${PROJECT_NAME}_tests
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+    )
+
+    target_link_libraries(${PROJECT_NAME}_tests
+        PRIVATE
+            ${PROJECT_NAME}_core
+            ${PROJECT_NAME}_model
+            ${PROJECT_NAME}_platform
+    )
+
+    add_test(NAME unit COMMAND ${PROJECT_NAME}_tests)
+endif()
+
 # Package deb
 include(cmake/cm0-package.cmake)

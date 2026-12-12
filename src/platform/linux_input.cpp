@@ -1,15 +1,23 @@
+/*
+ * SPDX-FileCopyrightText: 2026 M5Stack Technology CO LTD
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "linux_input.h"
 
-#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+
+#if defined(__linux__)
+#include <linux/input.h>
+#endif
 
 #if !USE_DESKTOP
 #include <cerrno>
 #include <dirent.h>
 #include <fcntl.h>
-#include <linux/input.h>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -22,14 +30,11 @@
 namespace platform {
 namespace {
 
-std::array<lv_obj_t*, kNavKeyCount> nav_buttons{};
 uint32_t last_key = 0;
 bool last_key_pressed = false;
-bool nav_shortcut_mode = false;
 uint32_t pressed_key = 0;
 uint32_t press_started_at = 0;
 bool long_press_sent = false;
-bool pressed_key_consumed = false;
 lv_timer_t* long_press_timer = nullptr;
 KeyReleaseListener key_release_listener = nullptr;
 void* key_release_listener_user_data = nullptr;
@@ -46,57 +51,9 @@ struct EvdevKeypad {
     bool router_event_pending{false};
     uint32_t router_key{0};
     bool router_pressed{false};
+    bool resynchronising{false};
 };
 #endif
-
-size_t nav_key_to_index(uint32_t key) {
-    if (nav_shortcut_mode) {
-        switch (key) {
-            case LV_KEY_ESC:
-                return 4;
-            case 'z':
-            case 'Z':
-            case LV_KEY_LEFT:
-                return 1;
-            case 'c':
-            case 'C':
-            case LV_KEY_RIGHT:
-                return 3;
-            default:
-                return kNavKeyCount;
-        }
-    }
-
-    switch (key) {
-        case '4':
-        case LV_KEY_ESC:
-            return 0;
-        case '5':
-            return 1;
-        case '6':
-            return 2;
-        case '7':
-            return 3;
-        case '8':
-            return 4;
-        default:
-            return kNavKeyCount;
-    }
-}
-
-void dispatch_nav_key(uint32_t key) {
-    const auto index = nav_key_to_index(key);
-    if (index >= nav_buttons.size()) {
-        return;
-    }
-
-    auto* button = nav_buttons[index];
-    if (!button || !lv_obj_is_valid(button) || !lv_obj_has_flag(button, LV_OBJ_FLAG_CLICKABLE)) {
-        return;
-    }
-
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-}
 
 bool emit_global_key(uint32_t key, bool long_pressed) {
     return global_key_listener &&
@@ -109,9 +66,7 @@ void long_press_timer_cb(lv_timer_t*) {
     }
 
     long_press_sent = true;
-    if (emit_global_key(pressed_key, true)) {
-        pressed_key_consumed = true;
-    }
+    emit_global_key(pressed_key, true);
 }
 
 void ensure_long_press_timer() {
@@ -130,18 +85,14 @@ void route_key_state(uint32_t key, bool pressed) {
         pressed_key = key;
         press_started_at = lv_tick_get();
         long_press_sent = false;
-        pressed_key_consumed = emit_global_key(key, false);
+        emit_global_key(key, false);
         ensure_long_press_timer();
-        if (!pressed_key_consumed) {
-            dispatch_nav_key(key);
-        }
     }
     else if (!pressed && last_key_pressed && pressed_key == key) {
         if (key_release_listener) {
             key_release_listener(key, describe_key(key), key_release_listener_user_data);
         }
         pressed_key = 0;
-        pressed_key_consumed = false;
         if (long_press_timer) {
             lv_timer_pause(long_press_timer);
         }
@@ -168,66 +119,24 @@ void key_event_cb(lv_event_t* event) {
         }
 
         keypad->router_event_pending = false;
-        const auto key = keypad->router_key;
-        const bool pressed = keypad->router_pressed;
-
-        route_key_state(key, pressed);
+        route_key_state(keypad->router_key, keypad->router_pressed);
         return;
     }
 #endif
 
     const auto key = lv_indev_get_key(indev);
     const bool pressed = lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED;
-
     route_key_state(key, pressed);
 }
 
 #if !USE_DESKTOP
-uint32_t map_evdev_key(uint16_t code) {
-    switch (code) {
-        case KEY_ESC:
-            return LV_KEY_ESC;
-        case KEY_LEFT:
-            return LV_KEY_LEFT;
-        case KEY_RIGHT:
-            return LV_KEY_RIGHT;
-        case KEY_Z:
-            return 'z';
-        case KEY_C:
-            return 'c';
-        case KEY_4:
-            return '4';
-        case KEY_5:
-            return '5';
-        case KEY_6:
-            return '6';
-        case KEY_7:
-            return '7';
-        case KEY_8:
-            return '8';
-        case KEY_SYSRQ:
-            return kKeyPrintScreen;
-        case KEY_HELP:
-            return kKeyHelp;
-        default:
-            return 0;
+bool text_entry_focused(lv_indev_t* indev) {
+    lv_group_t* group = lv_indev_get_group(indev);
+    if (!group) {
+        group = lv_group_get_default();
     }
-}
-
-bool has_nav_keys(int fd) {
-    unsigned long key_bits[(KEY_MAX / (sizeof(unsigned long) * 8)) + 1] = {};
-    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key_bits)), key_bits) < 0) {
-        return false;
-    }
-
-    auto has_key = [&](int code) {
-        const auto bits_per_word = static_cast<int>(sizeof(unsigned long) * 8);
-        return (key_bits[code / bits_per_word] & (1UL << (code % bits_per_word))) != 0;
-    };
-
-    return has_key(KEY_ESC) || has_key(KEY_LEFT) || has_key(KEY_RIGHT) || has_key(KEY_Z) ||
-           has_key(KEY_C) || has_key(KEY_4) || has_key(KEY_5) || has_key(KEY_6) ||
-           has_key(KEY_7) || has_key(KEY_8) || has_key(KEY_SYSRQ) || has_key(KEY_HELP);
+    lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+    return focused && lv_obj_is_valid(focused) && lv_obj_check_type(focused, &lv_textarea_class);
 }
 
 void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
@@ -240,12 +149,34 @@ void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
 
     input_event input{};
     while (read(keypad->fd, &input, sizeof(input)) == sizeof(input)) {
-        if (input.type != EV_KEY) {
+        if (input.type == EV_SYN) {
+            if (input.code == SYN_DROPPED) {
+                // Events were lost: discard until the next SYN_REPORT and drop
+                // any half-tracked press so a stuck key cannot survive.
+                keypad->resynchronising = true;
+                keypad->state = LV_INDEV_STATE_RELEASED;
+                keypad->router_event_pending = true;
+                keypad->router_key = keypad->key;
+                keypad->router_pressed = false;
+                continue;
+            }
+            if (input.code == SYN_REPORT) {
+                keypad->resynchronising = false;
+            }
             continue;
         }
 
-        const auto key = map_evdev_key(input.code);
-        if (!key || input.value == 2) {
+        if (keypad->resynchronising || input.type != EV_KEY) {
+            continue;
+        }
+
+        // value 2 is auto-repeat; the shell tracks press and release itself.
+        if (input.value == 2) {
+            continue;
+        }
+
+        const auto key = map_key_code(input.code, text_entry_focused(indev));
+        if (!key) {
             continue;
         }
 
@@ -294,6 +225,22 @@ lv_indev_t* create_keypad_from_fd(int fd) {
     return indev;
 }
 
+bool has_shell_keys(int fd) {
+    unsigned long key_bits[(KEY_MAX / (sizeof(unsigned long) * 8)) + 1] = {};
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key_bits)), key_bits) < 0) {
+        return false;
+    }
+
+    auto has_key = [&](int code) {
+        const auto bits_per_word = static_cast<int>(sizeof(unsigned long) * 8);
+        return (key_bits[code / bits_per_word] & (1UL << (code % bits_per_word))) != 0;
+    };
+
+    return has_key(KEY_ESC) || has_key(KEY_ENTER) || has_key(KEY_UP) || has_key(KEY_DOWN) ||
+           has_key(KEY_LEFT) || has_key(KEY_RIGHT) || has_key(KEY_F) || has_key(KEY_X) || has_key(KEY_Z) ||
+           has_key(KEY_C);
+}
+
 lv_indev_t* try_create_keypad(const char* path) {
     if (!path || path[0] == '\0') {
         return nullptr;
@@ -305,7 +252,7 @@ lv_indev_t* try_create_keypad(const char* path) {
         return nullptr;
     }
 
-    if (!has_nav_keys(fd)) {
+    if (!has_shell_keys(fd)) {
         close(fd);
         return nullptr;
     }
@@ -314,12 +261,23 @@ lv_indev_t* try_create_keypad(const char* path) {
     return create_keypad_from_fd(fd);
 }
 
+void bind_to_default_group(lv_indev_t* indev) {
+    if (!indev) {
+        return;
+    }
+    if (!lv_group_get_default()) {
+        lv_group_set_default(lv_group_create());
+    }
+    lv_indev_set_group(indev, lv_group_get_default());
+}
+
 void discover_keypads(lv_display_t* display) {
     const char* configured_device = APP_KEY_INPUT_DEVICE;
     if (configured_device[0] != '\0') {
         auto* indev = try_create_keypad(configured_device);
         if (indev) {
             lv_indev_set_display(indev, display);
+            bind_to_default_group(indev);
         }
         return;
     }
@@ -340,6 +298,7 @@ void discover_keypads(lv_display_t* display) {
         auto* indev = try_create_keypad(path.c_str());
         if (indev) {
             lv_indev_set_display(indev, display);
+            bind_to_default_group(indev);
         }
     }
 
@@ -348,6 +307,182 @@ void discover_keypads(lv_display_t* display) {
 #endif
 
 } // namespace
+
+uint32_t map_key_code(uint16_t linux_key_code, bool text_entry_focused) {
+#if defined(__linux__)
+    switch (linux_key_code) {
+    case KEY_ESC:
+        return LV_KEY_ESC;
+    case KEY_ENTER:
+    case KEY_KPENTER:
+        return LV_KEY_ENTER;
+    case KEY_BACKSPACE:
+        return LV_KEY_BACKSPACE;
+    case KEY_DELETE:
+        return LV_KEY_DEL;
+    case KEY_TAB:
+        return LV_KEY_NEXT;
+    case KEY_UP:
+        return LV_KEY_UP;
+    case KEY_DOWN:
+        return LV_KEY_DOWN;
+    case KEY_LEFT:
+        return LV_KEY_LEFT;
+    case KEY_RIGHT:
+        return LV_KEY_RIGHT;
+    case KEY_HOME:
+        return LV_KEY_HOME;
+    case KEY_END:
+        return LV_KEY_END;
+    case KEY_PAGEUP:
+        return LV_KEY_PREV;
+    case KEY_PAGEDOWN:
+        return LV_KEY_NEXT;
+    case KEY_SYSRQ:
+        return kKeyPrintScreen;
+    case KEY_HELP:
+        return kKeyHelp;
+    case KEY_SPACE:
+        return ' ';
+    default:
+        break;
+    }
+
+    if (!text_entry_focused) {
+        switch (linux_key_code) {
+        case KEY_F:
+            return LV_KEY_UP;
+        case KEY_X:
+            return LV_KEY_DOWN;
+        case KEY_Z:
+            return LV_KEY_LEFT;
+        case KEY_C:
+            return LV_KEY_RIGHT;
+        default:
+            break;
+        }
+    }
+
+    switch (linux_key_code) {
+    case KEY_1:
+    case KEY_KP1:
+        return '1';
+    case KEY_2:
+    case KEY_KP2:
+        return '2';
+    case KEY_3:
+    case KEY_KP3:
+        return '3';
+    case KEY_4:
+    case KEY_KP4:
+        return '4';
+    case KEY_5:
+    case KEY_KP5:
+        return '5';
+    case KEY_6:
+    case KEY_KP6:
+        return '6';
+    case KEY_7:
+    case KEY_KP7:
+        return '7';
+    case KEY_8:
+    case KEY_KP8:
+        return '8';
+    case KEY_9:
+    case KEY_KP9:
+        return '9';
+    case KEY_0:
+    case KEY_KP0:
+        return '0';
+    default:
+        break;
+    }
+
+    // evdev letter codes are not in alphabetical order, so they are listed.
+    switch (linux_key_code) {
+    case KEY_A:
+        return 'a';
+    case KEY_B:
+        return 'b';
+    case KEY_C:
+        return 'c';
+    case KEY_D:
+        return 'd';
+    case KEY_E:
+        return 'e';
+    case KEY_F:
+        return 'f';
+    case KEY_G:
+        return 'g';
+    case KEY_H:
+        return 'h';
+    case KEY_I:
+        return 'i';
+    case KEY_J:
+        return 'j';
+    case KEY_K:
+        return 'k';
+    case KEY_L:
+        return 'l';
+    case KEY_M:
+        return 'm';
+    case KEY_N:
+        return 'n';
+    case KEY_O:
+        return 'o';
+    case KEY_P:
+        return 'p';
+    case KEY_Q:
+        return 'q';
+    case KEY_R:
+        return 'r';
+    case KEY_S:
+        return 's';
+    case KEY_T:
+        return 't';
+    case KEY_U:
+        return 'u';
+    case KEY_V:
+        return 'v';
+    case KEY_W:
+        return 'w';
+    case KEY_X:
+        return 'x';
+    case KEY_Y:
+        return 'y';
+    case KEY_Z:
+        return 'z';
+    case KEY_MINUS:
+    case KEY_KPMINUS:
+        return '-';
+    case KEY_EQUAL:
+    case KEY_KPEQUAL:
+        return '=';
+    case KEY_DOT:
+    case KEY_KPDOT:
+        return '.';
+    case KEY_SLASH:
+    case KEY_KPSLASH:
+        return '/';
+    case KEY_COMMA:
+        return ',';
+    case KEY_SEMICOLON:
+        return ';';
+    case KEY_APOSTROPHE:
+        return '\'';
+    case KEY_GRAVE:
+        return '`';
+    case KEY_BACKSLASH:
+        return '\\';
+    default:
+        return 0;
+    }
+#else
+    LV_UNUSED(linux_key_code);
+    LV_UNUSED(text_entry_focused);
+    return 0;
+#endif
+}
 
 void init_key_input(lv_display_t* display) {
 #if !USE_DESKTOP
@@ -363,28 +498,6 @@ void attach_key_router(lv_indev_t* indev) {
     }
 
     lv_indev_add_event_cb(indev, key_event_cb, LV_EVENT_KEY, nullptr);
-}
-
-void set_nav_shortcut_mode(bool enabled) {
-    nav_shortcut_mode = enabled;
-}
-
-void register_nav_button(size_t index, lv_obj_t* button) {
-    if (index >= nav_buttons.size()) {
-        return;
-    }
-
-    nav_buttons[index] = button;
-}
-
-void unregister_nav_button(size_t index, lv_obj_t* button) {
-    if (index >= nav_buttons.size()) {
-        return;
-    }
-
-    if (!button || nav_buttons[index] == button) {
-        nav_buttons[index] = nullptr;
-    }
 }
 
 void set_key_release_listener(KeyReleaseListener listener, void* user_data) {
@@ -413,18 +526,36 @@ void clear_global_key_listener(GlobalKeyListener listener, void* user_data) {
 
 const char* describe_key(uint32_t key) {
     switch (key) {
-        case LV_KEY_ESC:
-            return "Esc";
-        case LV_KEY_LEFT:
-            return "Left";
-        case LV_KEY_RIGHT:
-            return "Right";
-        case kKeyPrintScreen:
-            return "PrintScreen";
-        case kKeyHelp:
-            return "Help";
-        default:
-            break;
+    case LV_KEY_ESC:
+        return "Esc";
+    case LV_KEY_ENTER:
+        return "Enter";
+    case LV_KEY_BACKSPACE:
+        return "Backspace";
+    case LV_KEY_DEL:
+        return "Delete";
+    case LV_KEY_UP:
+        return "Up";
+    case LV_KEY_DOWN:
+        return "Down";
+    case LV_KEY_LEFT:
+        return "Left";
+    case LV_KEY_RIGHT:
+        return "Right";
+    case LV_KEY_HOME:
+        return "Home";
+    case LV_KEY_END:
+        return "End";
+    case LV_KEY_PREV:
+        return "PageUp";
+    case LV_KEY_NEXT:
+        return "PageDown";
+    case kKeyPrintScreen:
+        return "PrintScreen";
+    case kKeyHelp:
+        return "Help";
+    default:
+        break;
     }
 
     static char buffer[24];

@@ -1,28 +1,32 @@
+/*
+ * SPDX-FileCopyrightText: 2026 M5Stack Technology CO LTD
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #pragma once
 
 #include "lvgl.h"
 
-#include <cstddef>
 #include <cstdint>
 
 namespace platform {
 
-constexpr size_t kNavKeyCount = 5;
 constexpr uint32_t kSpecialKeyBase = 0x200000U;
 constexpr uint32_t kKeyPrintScreen = kSpecialKeyBase | 18U;
 constexpr uint32_t kKeyHelp = kSpecialKeyBase | 19U;
 
 using KeyReleaseListener = void (*)(uint32_t key, const char* key_name, void* user_data);
-using GlobalKeyListener = bool (*)(uint32_t key,
-                                   const char* key_name,
-                                   bool long_pressed,
-                                   void* user_data);
+using GlobalKeyListener = bool (*)(uint32_t key, const char* key_name, bool long_pressed, void* user_data);
+
+// Maps a Linux evdev key code to the LVGL key the shell works with.
+// Outside text-entry fields the bare F / X / Z / C keys act as Up / Down /
+// Left / Right, so menus are drivable without holding Fn. Returns 0 for codes
+// the shell does not use. Pure and unit-tested; returns 0 off Linux.
+uint32_t map_key_code(uint16_t linux_key_code, bool text_entry_focused);
 
 void init_key_input(lv_display_t* display);
 void attach_key_router(lv_indev_t* indev);
-void set_nav_shortcut_mode(bool enabled);
-void register_nav_button(size_t index, lv_obj_t* button);
-void unregister_nav_button(size_t index, lv_obj_t* button);
 void set_key_release_listener(KeyReleaseListener listener, void* user_data);
 void clear_key_release_listener(KeyReleaseListener listener, void* user_data);
 void set_global_key_listener(GlobalKeyListener listener, void* user_data);

@@ -228,4 +228,15 @@
             ]
         }
     ]
+,
+  "testPresets": [
+    {
+      "name": "linux-x86-64-dbg",
+      "configurePreset": "linux-x86-64",
+      "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
 }

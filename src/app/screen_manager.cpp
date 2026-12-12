@@ -6,101 +6,119 @@
 
 #include "screen_manager.h"
 
-#include "apple_screen.h"
-#include "butter_screen.h"
+#include "category_screen.h"
+#include "first_run_screen.h"
+#include "module_registry.h"
+#include "module_screen.h"
+#include "root_screen.h"
+
+#include <utility>
 
 namespace app {
-namespace {
-
-void flush_requested_page_async(void* user_data) {
-    auto* manager = static_cast<ScreenManager*>(user_data);
-    if (manager) {
-        manager->flush_requested_page();
-    }
-}
-
-void current_page_observer(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* manager = static_cast<ScreenManager*>(lv_observer_get_target(observer));
-    if (!manager) {
-        return;
-    }
-
-    manager->request_page(static_cast<model::AppPage>(lv_subject_get_int(subject)));
-}
-
-} // namespace
 
 ScreenManager::ScreenManager(viewmodel::BaseViewModel& view_model, AssetManager& assets)
-    : view_model_(view_model), assets_(assets) {}
+    : view_model_(view_model), assets_(assets) {
+}
 
 ScreenManager::~ScreenManager() {
-    lv_async_call_cancel(flush_requested_page_async, this);
+    // LVGL warns when the active screen is deleted; park on a scratch screen.
+    lv_obj_t* scratch = lv_obj_create(nullptr);
+    lv_screen_load(scratch);
 
-    if (page_observer_) {
-        lv_observer_remove(page_observer_);
-        page_observer_ = nullptr;
+    while (!stack_.empty()) {
+        auto screen = std::move(stack_.back());
+        stack_.pop_back();
+        if (screen) {
+            screen->on_close();
+        }
     }
+
+    lv_obj_delete(scratch);
 }
 
 void ScreenManager::start() {
-    if (page_observer_) {
+    if (!stack_.empty()) {
         return;
     }
 
-    page_observer_ = lv_subject_add_observer_with_target(view_model_.current_page_subject(),
-                                                         current_page_observer,
-                                                         this,
-                                                         nullptr);
+    screen::ShellContext context{view_model_, assets_, *this};
+    push(std::make_unique<screen::RootScreen>(context));
 }
 
-void ScreenManager::show_apple_screen() {
-    load_screen(std::make_unique<screen::AppleScreen>(view_model_, assets_));
-    loaded_page_ = model::AppPage::Apple;
-    has_loaded_page_ = true;
+void ScreenManager::push_category(std::size_t category_index) {
+    screen::ShellContext context{view_model_, assets_, *this};
+    push(std::make_unique<screen::CategoryScreen>(context, category_index));
 }
 
-void ScreenManager::show_butter_screen() {
-    load_screen(std::make_unique<screen::ButterScreen>(view_model_, assets_));
-    loaded_page_ = model::AppPage::Butter;
-    has_loaded_page_ = true;
-}
-
-void ScreenManager::request_page(model::AppPage page) {
-    requested_page_ = page;
-
-    if (page_switch_scheduled_) {
+void ScreenManager::push_module(std::size_t category_index, std::size_t module_index) {
+    const auto& categories = model::module_catalog();
+    if (category_index >= categories.size()) {
+        return;
+    }
+    const auto& modules = categories[category_index].modules;
+    if (module_index >= modules.size()) {
+        return;
+    }
+    const auto& descriptor = modules[module_index];
+    if (!descriptor.factory) {
         return;
     }
 
-    page_switch_scheduled_ = lv_async_call(flush_requested_page_async, this) == LV_RESULT_OK;
+    screen::ModuleContext context{view_model_, assets_, *this, descriptor};
+    push(descriptor.factory(context));
 }
 
-void ScreenManager::flush_requested_page() {
-    page_switch_scheduled_ = false;
-
-    if (has_loaded_page_ && requested_page_ == loaded_page_) {
+void ScreenManager::push_shell_entry(std::size_t entry_index) {
+    const auto& entries = model::shell_entries();
+    if (entry_index >= entries.size() || !entries[entry_index].factory) {
         return;
     }
 
-    if (requested_page_ == model::AppPage::Butter) {
-        show_butter_screen();
-        return;
+    screen::ShellContext context{view_model_, assets_, *this};
+    push(entries[entry_index].factory(context));
+}
+
+void ScreenManager::push_first_run(std::function<void()> on_acknowledge) {
+    screen::ShellContext context{view_model_, assets_, *this};
+    push(std::make_unique<screen::FirstRunScreen>(context, std::move(on_acknowledge)));
+}
+
+bool ScreenManager::pop() {
+    if (stack_.size() <= 1) {
+        return false;
     }
 
-    show_apple_screen();
+    auto closing = std::move(stack_.back());
+    stack_.pop_back();
+    if (closing) {
+        closing->on_close();
+    }
+    closing.reset();
+
+    if (auto* top = current()) {
+        lv_screen_load(top->root());
+        top->on_resume();
+    }
+    return true;
+}
+
+screen::BaseScreen* ScreenManager::current() {
+    return stack_.empty() ? nullptr : stack_.back().get();
 }
 
 lv_obj_t* ScreenManager::current_screen() const {
-    return current_screen_ ? current_screen_->root() : nullptr;
+    return stack_.empty() ? nullptr : stack_.back()->root();
 }
 
-void ScreenManager::load_screen(std::unique_ptr<screen::BaseScreen> next_screen) {
-    if (!next_screen || !next_screen->root()) {
+void ScreenManager::push(std::unique_ptr<screen::BaseScreen> next) {
+    if (!next || !next->root()) {
         return;
     }
-
-    lv_screen_load(next_screen->root());
-    current_screen_ = std::move(next_screen);
+    stack_.push_back(std::move(next));
+    if (auto* top = current()) {
+        lv_screen_load(top->root());
+        top->on_open();
+    }
 }
 
 } // namespace app
