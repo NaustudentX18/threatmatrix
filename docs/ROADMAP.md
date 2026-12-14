@@ -2,7 +2,8 @@
 
 Every module the port targets, in dependency order, with the hardware it needs,
 what "done" means, and what is currently blocking it. This is the authoritative
-scope list; `docs/PLAN.md` holds the original design rationale.
+scope list; `docs/PLAN.md` holds the original design rationale. Execution sequence
+and acceptance criteria live in `docs/BUILD-PLAN.md` (staged 2026-12-15).
 
 ## How to read this
 
@@ -46,6 +47,21 @@ upstream counterpart and exists because Linux/CPZ can do it.
 
 M0 blocks M3 and M4. M1 blocks everything. Nothing in M4 may ship before the
 authorized-use gate in [ETHICS.md](ETHICS.md) exists.
+
+## Force-multiplier additions (staged 2026-12-15)
+
+Added after a source-level teardown of Bruce CPZ, Bruce firmware, and Raspyjack
+(see `docs/BUILD-PLAN.md` §Reference sources). These turn the empty module catalog
+into a working toolkit and add power-user surfaces. Sequencing and per-item
+acceptance criteria are in `docs/BUILD-PLAN.md`; all are `todo` and independent of
+the milestones above.
+
+| Item | Status | Effort | Notes |
+| --- | --- | --- | --- |
+| ProcessRunner + data-driven tool catalog | `todo` | M | Bruce CPZ pattern: fork+exec device binaries, stream output live; catalog is data (one entry per tool); capability-gated honest states; user scripts dir auto-discovered. |
+| Searchable / filterable menu | `todo` | S | Raspyjack pattern; keyboard-driven (no touch on CPZ); pairs with the catalog. |
+| Interactive terminal | `todo` | M | In-app shell; leading `sudo ` runs as root; clean child exit. |
+| Live Wi-Fi strength + battery status bar | `todo` | S | Extend the titlebar/navbar; sysfs/procfs telemetry, no polling leak. |
 
 ---
 
