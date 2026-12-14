@@ -6,6 +6,7 @@
 
 #include "linux_input.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -30,12 +31,16 @@
 namespace platform {
 namespace {
 
-uint32_t last_key = 0;
-bool last_key_pressed = false;
 uint32_t pressed_key = 0;
 uint32_t press_started_at = 0;
 bool long_press_sent = false;
 lv_timer_t* long_press_timer = nullptr;
+// Every key currently held. Long-press tracking follows the first key of a
+// hold; a key pressed while that one is held still acts on its own press but
+// must not restart or cancel the tracked long press.
+constexpr std::size_t kMaxHeldKeys = 8;
+uint32_t held_keys[kMaxHeldKeys]{};
+std::size_t held_key_count = 0;
 KeyReleaseListener key_release_listener = nullptr;
 void* key_release_listener_user_data = nullptr;
 GlobalKeyListener global_key_listener = nullptr;
@@ -79,27 +84,85 @@ void ensure_long_press_timer() {
     }
 }
 
-void route_key_state(uint32_t key, bool pressed) {
-    const bool new_hold = pressed && (!last_key_pressed || pressed_key != key);
-    if (new_hold) {
-        pressed_key = key;
-        press_started_at = lv_tick_get();
-        long_press_sent = false;
-        emit_global_key(key, false);
-        ensure_long_press_timer();
+// Esc carries two actions: a short press goes back one level and a long press
+// exits the app. Its short action therefore waits for the release, so a long
+// press cannot also pop a screen or close a modal on its way out. Every other
+// key acts on the press.
+bool short_action_waits_for_release(uint32_t key) {
+    return key == LV_KEY_ESC;
+}
+
+bool held_contains(uint32_t key) {
+    for (std::size_t index = 0; index < held_key_count; ++index) {
+        if (held_keys[index] == key) {
+            return true;
+        }
     }
-    else if (!pressed && last_key_pressed && pressed_key == key) {
-        if (key_release_listener) {
-            key_release_listener(key, describe_key(key), key_release_listener_user_data);
+    return false;
+}
+
+void held_add(uint32_t key) {
+    if (held_key_count < kMaxHeldKeys && !held_contains(key)) {
+        held_keys[held_key_count++] = key;
+    }
+}
+
+void held_remove(uint32_t key) {
+    for (std::size_t index = 0; index < held_key_count; ++index) {
+        if (held_keys[index] == key) {
+            held_keys[index] = held_keys[held_key_count - 1];
+            --held_key_count;
+            return;
         }
-        pressed_key = 0;
-        if (long_press_timer) {
-            lv_timer_pause(long_press_timer);
+    }
+}
+
+// Drops the tracked press without acting on it. Used when the input stream
+// reports lost events, where the real key state is unknown.
+void cancel_tracked_key() {
+    pressed_key = 0;
+    long_press_sent = false;
+    held_key_count = 0;
+    if (long_press_timer) {
+        lv_timer_pause(long_press_timer);
+    }
+}
+
+void route_key_state(uint32_t key, bool pressed) {
+    if (pressed) {
+        held_add(key);
+        if (pressed_key == 0) {
+            pressed_key = key;
+            press_started_at = lv_tick_get();
+            long_press_sent = false;
+            ensure_long_press_timer();
         }
+        if (!short_action_waits_for_release(key)) {
+            emit_global_key(key, false);
+        }
+        return;
     }
 
-    last_key = key;
-    last_key_pressed = pressed;
+    held_remove(key);
+    if (key_release_listener) {
+        key_release_listener(key, describe_key(key), key_release_listener_user_data);
+    }
+
+    // A release of any other key leaves the tracked press alone. Stopping the
+    // timer only when the tracked key itself is released is what keeps a
+    // hurried two-key sequence from leaving a long press armed with nothing
+    // held.
+    if (key != pressed_key) {
+        return;
+    }
+
+    if (short_action_waits_for_release(key) && !long_press_sent) {
+        emit_global_key(key, false);
+    }
+    pressed_key = 0;
+    if (long_press_timer) {
+        lv_timer_pause(long_press_timer);
+    }
 }
 
 void key_event_cb(lv_event_t* event) {
@@ -136,7 +199,9 @@ bool text_entry_focused(lv_indev_t* indev) {
         group = lv_group_get_default();
     }
     lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
-    return focused && lv_obj_is_valid(focused) && lv_obj_check_type(focused, &lv_textarea_class);
+    // lv_obj_has_class walks the class chain, so a screen that subclasses
+    // lv_textarea still counts as text entry.
+    return focused && lv_obj_is_valid(focused) && lv_obj_has_class(focused, &lv_textarea_class);
 }
 
 void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
@@ -153,6 +218,7 @@ void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
             if (input.code == SYN_DROPPED) {
                 // Events were lost: discard until the next SYN_REPORT and drop
                 // any half-tracked press so a stuck key cannot survive.
+                cancel_tracked_key();
                 keypad->resynchronising = true;
                 keypad->state = LV_INDEV_STATE_RELEASED;
                 keypad->router_event_pending = true;
@@ -490,6 +556,14 @@ void init_key_input(lv_display_t* display) {
 #else
     LV_UNUSED(display);
 #endif
+}
+
+void set_active_group(lv_group_t* group) {
+    // lv_indev_set_group only applies to keypad and encoder devices, so a
+    // pointer device is left alone.
+    for (lv_indev_t* indev = lv_indev_get_next(nullptr); indev != nullptr; indev = lv_indev_get_next(indev)) {
+        lv_indev_set_group(indev, group);
+    }
 }
 
 void attach_key_router(lv_indev_t* indev) {

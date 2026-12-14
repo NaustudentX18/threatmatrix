@@ -7,9 +7,9 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Package
 
-- Debian package path: TODO — no package has been produced yet
+- Debian package path: `dist/threatmatrix_0.1.0_rev1_arm64.deb`
 - Package: `threatmatrix`
-- Version: `0.1.0`
+- Version: `0.1.0-rev1`
 - Architecture: `arm64`
 - Maintainer: `NaustudentX18 <naustudentx18@users.noreply.github.com>`
 - APPLaunch desktop path: `/usr/share/APPLaunch/applications/threatmatrix.desktop`

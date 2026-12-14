@@ -39,6 +39,13 @@ if(NOT APP_CONFIG_FILE)
     endif()
 endif()
 
+if(NOT USE_DESKTOP)
+    # Keep the build machine's directory layout out of the shipped binary:
+    # LVGL's assert and log macros embed __FILE__, which would otherwise carry
+    # the builder's home directory into the package.
+    add_compile_options(-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.)
+endif()
+
 
 include(FetchContent)
 
@@ -494,11 +501,17 @@ target_include_directories(${PROJECT_NAME}_view
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
 )
 
+target_compile_definitions(${PROJECT_NAME}_view
+    PUBLIC
+        APP_VERSION="${PROJECT_VERSION}"
+)
+
 target_link_libraries(${PROJECT_NAME}_view
     PUBLIC
         lvgl
         ${PROJECT_NAME}_reactive
         ${PROJECT_NAME}_platform
+        ${PROJECT_NAME}_model
 )
 
 # ====================================================
@@ -585,11 +598,20 @@ target_compile_definitions(${PROJECT_NAME}_core
         APP_NAME="${APP_NAME}"
         APP_CONFIG_FILE="${APP_CONFIG_FILE}"
         APP_CMAKE_ASSETS_ROOT="${APP_ASSETS_ROOT}"
-        APP_SOURCE_ASSETS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets"
         APP_FRAMEBUFFER_DEVICE="${APP_FRAMEBUFFER_DEVICE}"
         APP_DRM_DEVICE="${APP_DRM_DEVICE}"
         APP_DRM_CONNECTOR_ID=${APP_DRM_CONNECTOR_ID}
 )
+
+# The source asset root is a build-machine path, so it belongs in the desktop
+# build only. A device build falls back to the relative "assets" default in
+# asset_manager.cpp, which does not exist on the device and is skipped.
+if(USE_DESKTOP)
+    target_compile_definitions(${PROJECT_NAME}_core
+        PUBLIC
+            APP_SOURCE_ASSETS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    )
+endif()
 
 target_link_libraries(${PROJECT_NAME}_core
     PUBLIC
@@ -648,11 +670,19 @@ if(USE_DESKTOP)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests"
     )
 
+    # The view layer calls app::AssetManager and app::SettingsStore, which
+    # the core library defines, so core and view form a static-library cycle.
+    # The app binary resolves it by link order; the tests do not pull those
+    # core members in early, so resolve the cycle explicitly.
     target_link_libraries(${PROJECT_NAME}_tests
         PRIVATE
+            -Wl,--start-group
             ${PROJECT_NAME}_core
             ${PROJECT_NAME}_model
             ${PROJECT_NAME}_platform
+            ${PROJECT_NAME}_view
+            ${PROJECT_NAME}_viewmodel
+            -Wl,--end-group
     )
 
     add_test(NAME unit COMMAND ${PROJECT_NAME}_tests)

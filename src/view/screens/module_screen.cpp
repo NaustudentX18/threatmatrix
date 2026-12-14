@@ -195,16 +195,13 @@ void ModuleScreen::show_confirmation() {
     }
 
     lv_obj_remove_flag(confirm_row_, LV_OBJ_FLAG_HIDDEN);
-    if (!confirm_registered_) {
-        lv_group_t* group = lv_group_get_default();
-        if (!group) {
-            group = lv_group_create();
-            lv_group_set_default(group);
-        }
-        lv_group_add_obj(group, confirm_row_);
+    if (!confirm_registered_ && group()) {
+        lv_group_add_obj(group(), confirm_row_);
         confirm_registered_ = true;
     }
-    lv_group_focus_obj(confirm_row_);
+    if (confirm_registered_) {
+        lv_group_focus_obj(confirm_row_);
+    }
 }
 
 void ModuleScreen::hide_confirmation() {

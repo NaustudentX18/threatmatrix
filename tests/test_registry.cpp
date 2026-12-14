@@ -37,6 +37,13 @@ TEST(shell_entries_are_unique_and_complete) {
     }
 }
 
+TEST(menu_is_never_empty) {
+    // A build with no categories and no shell entries launches to a title bar
+    // and an empty list, which is a shipping defect rather than an honest
+    // state: the operator cannot reach Settings, About or the notice.
+    CHECK(!model::module_catalog().empty() || !model::shell_entries().empty());
+}
+
 TEST(active_modules_are_declared_with_a_gate) {
     for (const auto& category : model::module_catalog()) {
         for (const auto& module : category.modules) {

@@ -26,7 +26,7 @@ void RootScreen::build_content(lv_obj_t* content) {
         {"HOLD ESC", "Exit"},
     });
 
-    list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets());
+    list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
 
     const auto& categories = model::module_catalog();

@@ -44,12 +44,24 @@ public:
     lv_obj_t* current_screen() const;
 
 private:
-    void push(std::unique_ptr<screen::BaseScreen> next);
+    // A screen keeps a reference to the context it was built with, so the
+    // stack entry owns that context for as long as the screen lives. Building
+    // the context on the caller's stack leaves every screen with a dangling
+    // reference the first time it uses context_ after the push has returned.
+    struct ScreenEntry {
+        std::unique_ptr<screen::BaseScreen> screen;
+        std::unique_ptr<screen::ShellContext> shell_context;
+        std::unique_ptr<screen::ModuleContext> module_context;
+    };
+
+    void push(std::unique_ptr<screen::BaseScreen> next,
+              std::unique_ptr<screen::ShellContext> shell_context,
+              std::unique_ptr<screen::ModuleContext> module_context = nullptr);
 
     viewmodel::BaseViewModel& view_model_;
     AssetManager& assets_;
     SettingsStore& settings_;
-    std::vector<std::unique_ptr<screen::BaseScreen>> stack_;
+    std::vector<ScreenEntry> stack_;
 };
 
 } // namespace app

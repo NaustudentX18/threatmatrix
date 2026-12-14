@@ -53,14 +53,14 @@ authorized-use gate in [ETHICS.md](ETHICS.md) exists.
 
 | Item | Status | Effort | Notes |
 | --- | --- | --- | --- |
-| Hierarchical navigation (category → module list → module screen) | `todo` | M | Replaces the template's flat demo screen enum. One pattern everywhere. |
-| Theme: dark purple base, pink→orange→teal→blue accents, WCAG AA text | `todo` | S | Palette already fixed by the brand assets. |
-| Keyboard navigation: arrows/D-pad, Enter, short Esc = back, long Esc = exit | `todo` | M | See [guides/INPUT-AND-NAVIGATION.md](guides/INPUT-AND-NAVIGATION.md). |
-| Framebuffer detection (no hard-coded `/dev/fb0`) | `todo` | S | Today `APP_FRAMEBUFFER_DEVICE` defaults to `/dev/fb0`; must scan `/proc/fb` for the panel (`mipi`/`panel`/`lcd`, excluding `hdmi`) and honour `LV_LINUX_FBDEV_DEVICE`. |
-| Title bar, navbar, toast, help popup wiring | `todo` | S | Template widgets exist; wire them into the new shell. |
-| Settings screen (brightness, screen timeout, colour mode, rotation, device info, PIN, language) | `todo` | M | v4.1.6 settings list. Rotation/touch-calibrate depend on M0. |
-| About screen: version, armed-module list, regulatory e-label, attribution | `todo` | S | Must carry the MIT notices from `NOTICE`. |
-| First-run authorized-use notice + per-session active-module confirmation | `todo` | S | Prerequisite for Epic 4. |
+| Hierarchical navigation (category → module list → module screen) | `wip` | M | Implemented (root → category → module, plus shell entries). Verified in the desktop simulator 2026-12-13; device run pending (M0). |
+| Theme: dark purple base, pink→orange→teal→blue accents, WCAG AA text | `wip` | S | Implemented and switching live from Settings. Device legibility pending. |
+| Keyboard navigation: arrows/D-pad, Enter, short Esc = back, long Esc = exit | `wip` | M | Implemented, including the long-press timer. Verified with simulated keys only; the real keypad is M0. See [guides/INPUT-AND-NAVIGATION.md](guides/INPUT-AND-NAVIGATION.md). |
+| Framebuffer detection (no hard-coded `/dev/fb0`) | `wip` | S | `detect_framebuffer_device` honours `LV_LINUX_FBDEV_DEVICE`, then scans `/proc/fb` for `mipi`/`panel`/`lcd` excluding `hdmi`; `APP_FRAMEBUFFER_DEVICE` is only the last-resort fallback. Unit-tested; device run pending. |
+| Title bar, navbar, toast, help popup wiring | `wip` | S | Wired into `BaseScreen` and the global shortcut controller. Device run pending. |
+| Settings screen (brightness, screen timeout, colour mode, rotation, device info, PIN, language) | `wip` | M | Colour mode, brightness, screen timeout, rotation and read-only device info are implemented and persist through `SettingsStore`. PIN and language rows stay out until PIN lock and i18n land; rotation is unverified on the panel. |
+| About screen: version, armed-module list, regulatory e-label, attribution | `wip` | S | Implemented as a scrollable block carrying the MIT lines from `NOTICE`. The regulatory line states that no e-label is encoded in this build. |
+| First-run authorized-use notice + per-session active-module confirmation | `wip` | S | First-run notice implemented; the per-session confirmation is the `Confirming` state in `ModuleScreen`. No active module exists yet to exercise it. |
 | i18n: English, Japanese, Simplified Chinese; follow system language | `todo` | M | CJK needs a CJK-capable LVGL font; Montserrat renders missing glyphs as boxes. |
 | PIN lock | `todo` | S | v4.1.6 has Set PIN. |
 | Loot/export root on filesystem (eMMC + USB stick), streaming writes | `todo` | M | No resident databases: ~350 MB usable RAM. |

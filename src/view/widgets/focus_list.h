@@ -25,7 +25,13 @@ namespace view::widgets {
 // module list and settings list in the shell is one of these.
 class FocusList : public BaseWidgets {
 public:
-    FocusList(lv_obj_t* parent, viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
+    // `group` is the focus group the rows are registered in; pass the owning
+    // screen's group so keys cannot reach another screen's rows. Falls back
+    // to the default group when null.
+    FocusList(lv_obj_t* parent,
+              viewmodel::BaseViewModel& view_model,
+              app::AssetManager& assets,
+              lv_group_t* group = nullptr);
     ~FocusList() override;
 
     void build() override;
@@ -64,6 +70,7 @@ private:
 
     viewmodel::BaseViewModel& view_model_;
     app::AssetManager& assets_;
+    lv_group_t* group_{nullptr};
     std::vector<Row> rows_;
     int32_t selected_{0};
     std::function<void(int32_t)> on_activate_;

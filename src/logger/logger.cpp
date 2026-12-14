@@ -136,6 +136,10 @@ std::string make_prefix(LogLevel level,
 }
 
 void Logger::init(){
+    // APPLaunch runs the app with stdout on a pipe, where glibc buffers fully.
+    // Without this the last lines before a crash or an OOM kill are lost, and
+    // on an app that has never run on hardware those lines are the diagnosis.
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
 }
 
 void Logger::set_level(LogLevel level) {

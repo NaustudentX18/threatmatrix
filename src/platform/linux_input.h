@@ -26,6 +26,11 @@ using GlobalKeyListener = bool (*)(uint32_t key, const char* key_name, bool long
 uint32_t map_key_code(uint16_t linux_key_code, bool text_entry_focused);
 
 void init_key_input(lv_display_t* display);
+
+// Points every keypad input device at the given focus group. The shell calls
+// this whenever the visible screen changes, so keys can only reach the screen
+// that is on the panel.
+void set_active_group(lv_group_t* group);
 void attach_key_router(lv_indev_t* indev);
 void set_key_release_listener(KeyReleaseListener listener, void* user_data);
 void clear_key_release_listener(KeyReleaseListener listener, void* user_data);

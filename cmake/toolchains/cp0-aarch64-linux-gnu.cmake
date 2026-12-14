@@ -113,6 +113,14 @@ if(_CP0_GCC_RUNTIME_DIRS)
     )
     set(CMAKE_EXE_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT} ${_CP0_SYSROOT_LINK_FLAGS}")
     set(CMAKE_SHARED_LINKER_FLAGS_INIT "${CMAKE_SHARED_LINKER_FLAGS_INIT} ${_CP0_SYSROOT_LINK_FLAGS}")
+else()
+    # Without the sysroot's GCC runtime the linker silently falls back to the
+    # host cross-toolchain's crt objects and libstdc++, which can produce a
+    # binary that needs symbol versions the device's older runtime does not
+    # have. Fail here instead of shipping a binary that dies at exec.
+    message(FATAL_ERROR
+        "CM0 sysroot has no GCC runtime under usr/lib/gcc/${CM0_MULTIARCH}: ${CMAKE_SYSROOT}. "
+        "Point CM0_SDK_ROOT at a complete device sysroot.")
 endif()
 
 # Compile against the BSP sysroot's own toolchain headers.

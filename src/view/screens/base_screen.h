@@ -37,6 +37,11 @@ public:
     lv_obj_t* root() const;
     lv_obj_t* content() const;
 
+    // Focus group owned by this screen. Every focusable of the screen lives in
+    // it, so a key can never move focus onto a screen that is not displayed.
+    // The shell points the keypad at the visible screen's group.
+    lv_group_t* group() const;
+
     void set_title(const std::string& title);
     void set_nav_hints(std::vector<view::widgets::NavHint> hints);
 
@@ -78,6 +83,7 @@ private:
     app::AssetManager& assets_;
     lv_obj_t* root_{nullptr};
     lv_obj_t* content_{nullptr};
+    lv_group_t* group_{nullptr};
     std::unique_ptr<view::widgets::TitleBar> title_bar_;
     std::unique_ptr<view::widgets::NavBar> nav_bar_;
     std::vector<lv_obj_t*> focusables_;

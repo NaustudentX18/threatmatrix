@@ -1,6 +1,9 @@
 [Unit]
 Description=@APP_DISPLAY_NAME@
 After=multi-user.target
+# This unit and APPLaunch.service both write /dev/fb0. Enable it only on an
+# embedded deployment where APPLaunch.service is disabled; on a stock
+# Cardputer Zero the app is launched from APPLaunch instead.
 
 [Service]
 Type=simple

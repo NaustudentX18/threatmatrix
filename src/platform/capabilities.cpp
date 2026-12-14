@@ -10,10 +10,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <sys/wait.h>
 
 namespace platform {
 namespace {
@@ -25,8 +28,15 @@ std::string lowercase(std::string value) {
     return value;
 }
 
-std::string read_command(const char* command) {
+// Runs a command and returns its stdout. `exit_code`, when given, receives
+// the command's exit code, or -1 when it could not be run or did not exit
+// normally, so a probe can tell "the hardware lacks this" apart from "the
+// command that would have told us failed".
+std::string read_command(const char* command, int* exit_code = nullptr) {
     std::string output;
+    if (exit_code != nullptr) {
+        *exit_code = -1;
+    }
     FILE* pipe = popen(command, "r");
     if (!pipe) {
         return output;
@@ -35,7 +45,10 @@ std::string read_command(const char* command) {
     while (std::fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
         output += buffer.data();
     }
-    pclose(pipe);
+    const int wait_status = pclose(pipe);
+    if (exit_code != nullptr && wait_status >= 0 && WIFEXITED(wait_status)) {
+        *exit_code = WEXITSTATUS(wait_status);
+    }
     return output;
 }
 
@@ -284,13 +297,35 @@ CapabilityStatus probe_capability(Capability capability) {
     case Capability::Filesystem: {
         std::string error;
         const std::string root = data_root();
-        if (ensure_directory(root, error)) {
-            status.available = true;
-            status.detail = "loot root " + root;
-        }
-        else {
+        if (!ensure_directory(root, error)) {
             status.detail = "loot root not writable: " + error;
+            break;
         }
+
+        // create_directories succeeds when the path already exists, even when
+        // it is read-only, full or owned by another user, so prove writability
+        // with a real file instead of trusting the directory's existence.
+        const std::filesystem::path probe = std::filesystem::path(root) / ".threatmatrix-write-probe";
+        std::error_code remove_error;
+        {
+            std::ofstream stream(probe, std::ios::binary | std::ios::trunc);
+            if (!stream) {
+                status.detail = "loot root not writable: " + std::string(std::strerror(errno));
+                break;
+            }
+            stream << "probe";
+            stream.flush();
+            if (!stream) {
+                status.detail = "loot root not writable: write failed";
+                stream.close();
+                std::filesystem::remove(probe, remove_error);
+                break;
+            }
+        }
+        std::filesystem::remove(probe, remove_error);
+
+        status.available = true;
+        status.detail = "loot root " + root;
         break;
     }
     case Capability::WifiMonitor:
@@ -305,7 +340,15 @@ CapabilityStatus probe_capability(Capability capability) {
                 "iw is not installed; cannot confirm interface modes on " + join(interfaces, ", ");
             break;
         }
-        const auto modes = parse_iw_list(read_command("iw list 2>/dev/null"));
+        int iw_exit = 0;
+        const auto modes = parse_iw_list(read_command("iw list 2>/dev/null", &iw_exit));
+        if (iw_exit != 0) {
+            // Empty output from a failed command is not evidence about the
+            // radio; say what actually went wrong.
+            status.detail = "`iw list` failed (exit " + std::to_string(iw_exit) +
+                            "); cannot read interface modes on " + join(interfaces, ", ");
+            break;
+        }
         const bool wanted = capability == Capability::WifiMonitor ? modes.monitor : modes.ap;
         if (wanted) {
             status.available = true;
@@ -323,22 +366,32 @@ CapabilityStatus probe_capability(Capability capability) {
         status.detail = "packet injection is not verified on this device (see docs/DEVICE-NOTES.md, M0)";
         break;
     case Capability::BleScan: {
-        if (bluetooth_adapter_present()) {
-            status.available = true;
-            status.detail = "adapter present";
-        }
-        else {
-            status.detail = "no Bluetooth adapter found";
-        }
-        break;
-    }
-    case Capability::BleAdv:
-    case Capability::BleGatt: {
         if (!bluetooth_adapter_present()) {
             status.detail = "no Bluetooth adapter found";
             break;
         }
-        const std::string version = parse_bluez_version(read_command("bluetoothctl --version 2>/dev/null"));
+        // The gating doc defines ble_scan as "adapter present and scanning".
+        // An adapter registered with the kernel says nothing about rfkill, a
+        // running bluetoothd or a working scan, and no verified scan probe
+        // exists yet (M0). Stay unavailable rather than claim it.
+        status.detail = "adapter present; scanning not verified on this device (M0)";
+        break;
+    }
+    case Capability::BleAdv:
+    case Capability::BleGatt: {
+        const char* what =
+            capability == Capability::BleAdv ? "LE advertising" : "GATT client operations";
+        if (!bluetooth_adapter_present()) {
+            status.detail = "no Bluetooth adapter found";
+            break;
+        }
+        int version_exit = 0;
+        const std::string version =
+            parse_bluez_version(read_command("bluetoothctl --version 2>/dev/null", &version_exit));
+        if (version_exit != 0) {
+            status.detail = "`bluetoothctl --version` failed (exit " + std::to_string(version_exit) + ")";
+            break;
+        }
         if (version.empty()) {
             status.detail = "BlueZ version could not be read";
             break;
@@ -347,8 +400,13 @@ CapabilityStatus probe_capability(Capability capability) {
             status.detail = "BlueZ " + version + " is older than the required 5.55";
             break;
         }
-        status.available = true;
-        status.detail = "BlueZ " + version + "; adapter capability not verified on hardware";
+        // An adapter plus a recent BlueZ does not prove the adapter can
+        // advertise or that GATT operations succeed, and no verified probe
+        // exists yet (M0). Like wifi_inject, this stays unavailable until a
+        // real check lands: a gate that reports a capability it did not
+        // observe is the one thing this shell must never do.
+        status.detail = "adapter present, BlueZ " + version + "; " + what +
+                        " not verified on this device (M0)";
         break;
     }
     case Capability::Nrf24:

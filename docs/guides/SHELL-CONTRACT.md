@@ -95,13 +95,19 @@ fails if a descriptor has no factory, an empty field or a duplicate id.
 ## Capabilities
 
 `platform::Capability` is the closed set of runtime facts. `probe_capability`
-is read-only and never transmits. `platform::capability_monitor()` caches
-results; the shell invalidates it when a category or module opens so hotplug
-is picked up.
+never transmits and never disturbs an attached module; its side effects are
+confined to the app's own loot directory, which the `Filesystem` probe creates
+and write-tests with a short-lived probe file. `platform::capability_monitor()`
+caches results; the shell invalidates it when a category or module opens so
+hotplug is picked up.
 
 `wifi_inject` is never reported available by this build: injection cannot be
-proven without transmitting, and no verified self-test exists yet (M0). Do
-not add a flag that forces a capability on.
+proven without transmitting, and no verified self-test exists yet (M0). The
+three Bluetooth gates are unavailable for the same reason: an adapter plus
+BlueZ 5.55 or newer does not prove the adapter can scan or advertise, or that
+GATT operations succeed. A probe reports a capability only when it observed
+it, and a probe whose command failed says so instead of blaming the hardware.
+Do not add a flag that forces a capability on.
 
 ## Settings
 

@@ -45,7 +45,7 @@ void CategoryScreen::build_content(lv_obj_t* content) {
     // Hotplug: re-probe the gates when the list is opened.
     platform::capability_monitor().invalidate();
 
-    list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets());
+    list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
     for (const auto& module : category.modules) {
         list_->add_row(module.title, gate_tag(module));

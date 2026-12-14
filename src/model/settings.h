@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace model {
 
@@ -29,6 +30,15 @@ constexpr int32_t kBrightnessMaxPercent = 100;
 // Screen blank timeout in seconds; 0 means never blank.
 bool is_supported_screen_timeout(int32_t seconds);
 bool is_supported_rotation(int32_t degrees);
+
+// The closed sets the shell cycles through, ascending.
+const std::vector<int32_t>& supported_screen_timeouts();
+const std::vector<int32_t>& supported_rotations();
+
+// Next value in an ascending set, wrapping at both ends. `direction` is +1
+// or -1; a `current` value outside the set snaps to the next supported value
+// in the direction of travel.
+int32_t cycle_supported_value(const std::vector<int32_t>& values, int32_t current, int direction);
 
 const char* language_id(Language language);
 Language language_from_id(const std::string& id, Language fallback = Language::System);

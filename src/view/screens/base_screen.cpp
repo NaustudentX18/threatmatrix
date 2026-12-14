@@ -11,18 +11,6 @@
 #include "theme.h"
 
 namespace screen {
-namespace {
-
-lv_group_t* ensure_default_group() {
-    lv_group_t* group = lv_group_get_default();
-    if (!group) {
-        group = lv_group_create();
-        lv_group_set_default(group);
-    }
-    return group;
-}
-
-} // namespace
 
 BaseScreen::BaseScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
     : view_model_(view_model), assets_(assets) {
@@ -42,6 +30,11 @@ BaseScreen::~BaseScreen() {
     if (root_ && lv_obj_is_valid(root_)) {
         lv_obj_delete(root_);
     }
+
+    if (group_) {
+        lv_group_delete(group_);
+        group_ = nullptr;
+    }
 }
 
 void BaseScreen::init() {
@@ -52,6 +45,8 @@ void BaseScreen::init() {
     root_ = lv_obj_create(nullptr);
     lv_obj_remove_style_all(root_);
     lv_obj_clear_flag(root_, LV_OBJ_FLAG_SCROLLABLE);
+
+    group_ = lv_group_create();
 
     lv_obj_set_size(root_, view::kScreenWidth, view::kScreenHeight);
     reactive::bind_theme(root_, view_model_.dark_mode_subject(), reactive::ThemeRole::Screen);
@@ -79,6 +74,10 @@ lv_obj_t* BaseScreen::root() const {
 
 lv_obj_t* BaseScreen::content() const {
     return content_;
+}
+
+lv_group_t* BaseScreen::group() const {
+    return group_;
 }
 
 void BaseScreen::set_title(const std::string& title) {
@@ -111,10 +110,10 @@ view::widgets::HelpContent BaseScreen::help_content() const {
 }
 
 void BaseScreen::add_focusable(lv_obj_t* object) {
-    if (!object) {
+    if (!object || !group_) {
         return;
     }
-    lv_group_add_obj(ensure_default_group(), object);
+    lv_group_add_obj(group_, object);
     focusables_.push_back(object);
 }
 

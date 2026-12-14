@@ -51,6 +51,13 @@ lists must be drivable one-handed.
   modal. Never exit the app on a short press.
 - **Long press:** exit the app cleanly.
 
+The short action runs on release, so a long press never also pops a screen or
+closes a modal on its way out.
+
+One deliberate exception to "never exit on a short press": the first-run
+authorized-use notice treats a short `Esc` as refusing the notice, which quits
+the app. Declining consent is not a navigation action.
+
 Long-press detection must work without key repeat: track press and release
 events, or use an LVGL timer. Handle `SIGINT` as a clean-exit path too, since
 APPLaunch sends it on a long Home press.

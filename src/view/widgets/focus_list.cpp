@@ -30,8 +30,11 @@ lv_group_t* ensure_default_group() {
 
 } // namespace
 
-FocusList::FocusList(lv_obj_t* parent, viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
-    : BaseWidgets(parent), view_model_(view_model), assets_(assets) {
+FocusList::FocusList(lv_obj_t* parent,
+                     viewmodel::BaseViewModel& view_model,
+                     app::AssetManager& assets,
+                     lv_group_t* group)
+    : BaseWidgets(parent), view_model_(view_model), assets_(assets), group_(group) {
 }
 
 FocusList::~FocusList() {
@@ -80,21 +83,26 @@ int32_t FocusList::add_row(const std::string& title, const std::string& value, b
 
     const lv_font_t* title_font = assets_.load_standard_font(12, app::StandardFontWeight::Regular);
     const lv_font_t* value_font = assets_.load_standard_font(10, app::StandardFontWeight::Regular);
+    const lv_font_t* title_face = title_font ? title_font : &lv_font_montserrat_12;
+    const lv_font_t* value_face = value_font ? value_font : &lv_font_montserrat_10;
 
+    // A fixed one-line height is what makes the dot mode work: without it
+    // LVGL grows the label to fit the wrapped text, so a long title wraps
+    // into a 22 px row and the second line is clipped.
     row.title = lv_label_create(row.object);
     lv_label_set_text(row.title, title.c_str());
     lv_label_set_long_mode(row.title, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(row.title, 176);
-    lv_obj_set_style_text_font(row.title, title_font ? title_font : &lv_font_montserrat_12, 0);
+    lv_obj_set_size(row.title, 176, lv_font_get_line_height(title_face));
+    lv_obj_set_style_text_font(row.title, title_face, 0);
     lv_obj_align(row.title, LV_ALIGN_LEFT_MID, 0, 0);
     reactive::bind_theme(row.title, view_model_.dark_mode_subject(), reactive::ThemeRole::Text);
 
     row.value = lv_label_create(row.object);
     lv_label_set_text(row.value, value.c_str());
     lv_label_set_long_mode(row.value, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(row.value, 108);
+    lv_obj_set_size(row.value, 108, lv_font_get_line_height(value_face));
     lv_obj_set_style_text_align(row.value, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(row.value, value_font ? value_font : &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_font(row.value, value_face, 0);
     lv_obj_align(row.value, LV_ALIGN_RIGHT_MID, 0, 0);
     reactive::bind_theme(row.value, view_model_.dark_mode_subject(), reactive::ThemeRole::Text);
 
@@ -179,7 +187,7 @@ void FocusList::set_on_selection_changed(std::function<void(int32_t)> callback) 
 }
 
 void FocusList::rebuild_group() {
-    lv_group_t* group = ensure_default_group();
+    lv_group_t* group = group_ ? group_ : ensure_default_group();
     for (auto& row : rows_) {
         if (row.object && lv_obj_is_valid(row.object)) {
             lv_group_remove_obj(row.object);

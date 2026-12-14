@@ -20,7 +20,7 @@ FirstRunScreen::FirstRunScreen(ShellContext& context, std::function<void()> on_a
 void FirstRunScreen::build_content(lv_obj_t* content) {
     set_title("Authorized use");
     set_nav_hints({
-        {"ENTER", "Acknowledge"},
+        {"ENTER", "Accept"},
         {"ESC", "Exit"},
     });
 
@@ -42,9 +42,9 @@ void FirstRunScreen::build_content(lv_obj_t* content) {
     lv_obj_align(row_holder, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_clear_flag(row_holder, LV_OBJ_FLAG_SCROLLABLE);
 
-    list_ = std::make_unique<view::widgets::FocusList>(row_holder, view_model(), assets());
+    list_ = std::make_unique<view::widgets::FocusList>(row_holder, view_model(), assets(), group());
     list_->build();
-    list_->add_row("I am authorized to use this tool");
+    list_->add_row("I am authorized to test");
     list_->set_on_activate([this](int32_t) {
         if (on_acknowledge_) {
             on_acknowledge_();

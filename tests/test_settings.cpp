@@ -147,3 +147,27 @@ TEST(settings_value_predicates) {
     CHECK_EQ(model::language_from_id("ja"), model::Language::Japanese);
     CHECK_EQ(model::language_from_id("nope", model::Language::English), model::Language::English);
 }
+
+TEST(cycle_supported_value_steps_wraps_and_snaps) {
+    const auto& timeouts = model::supported_screen_timeouts();
+
+    // Steps through the set and wraps at both ends.
+    CHECK_EQ(model::cycle_supported_value(timeouts, 0, 1), 15);
+    CHECK_EQ(model::cycle_supported_value(timeouts, 600, 1), 0);
+    CHECK_EQ(model::cycle_supported_value(timeouts, 0, -1), 600);
+    CHECK_EQ(model::cycle_supported_value(timeouts, 30, -1), 15);
+
+    // A value outside the set (hand-edited config) snaps in the direction of
+    // travel instead of sticking or skipping past a step.
+    CHECK_EQ(model::cycle_supported_value(timeouts, 45, 1), 60);
+    CHECK_EQ(model::cycle_supported_value(timeouts, 45, -1), 30);
+    CHECK_EQ(model::cycle_supported_value(timeouts, 5000, 1), 0);
+    CHECK_EQ(model::cycle_supported_value(timeouts, -5, -1), 600);
+
+    // Single-value and empty sets cannot move.
+    const std::vector<int32_t> single = {7};
+    CHECK_EQ(model::cycle_supported_value(single, 7, 1), 7);
+    CHECK_EQ(model::cycle_supported_value(single, 7, -1), 7);
+    const std::vector<int32_t> none;
+    CHECK_EQ(model::cycle_supported_value(none, 42, 1), 42);
+}

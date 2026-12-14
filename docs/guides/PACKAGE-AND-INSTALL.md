@@ -26,7 +26,9 @@ dpkg-deb -c dist/threatmatrix_0.1.0_rev1_arm64.deb   # file list
 | `/usr/share/doc/threatmatrix/` | `README.md`, third-party asset licence |
 
 No systemd service is installed: `APP_INSTALL_SYSTEMD_SERVICE` is `OFF`. A
-security tool must not autostart.
+security tool must not autostart. If you ever enable it, disable
+`APPLaunch.service` first: both write `/dev/fb0`, and two writers corrupt the
+panel output and fight over input focus.
 
 The Debian package name is the project slug (`threatmatrix`), set explicitly in
 `cmake/cm0-package.cmake`. Do not let it be derived from the display name —
