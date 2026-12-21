@@ -32,6 +32,15 @@ enum class ThemeRole {
 void bind_theme(lv_obj_t* obj, lv_subject_t* dark_mode_subject, ThemeRole role);
 void bind_theme(lv_obj_t* obj, Subject& dark_mode_subject, ThemeRole role);
 
+// Accent-reactive variants. `accent` is the theme accent colour subject
+// (view::reactive::theme_accent_subject()); these bind the accent-coloured
+// decoration of a widget so it follows the selected accent theme live.
+void bind_theme_focus_border(lv_obj_t* obj,
+                             lv_subject_t* dark_mode_subject,
+                             lv_subject_t* accent,
+                             ThemeRole role);
+void bind_theme_accent_text(lv_obj_t* obj, lv_subject_t* accent);
+
 void bind_bool_text(lv_obj_t* label,
                     lv_subject_t* bool_subject,
                     const char* false_text,

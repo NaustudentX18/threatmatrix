@@ -58,7 +58,7 @@ void configure_label(lv_obj_t* label, lv_subject_t* dark_mode_subject, const lv_
     lv_obj_set_width(label, width);
     lv_obj_set_style_text_font(label, font, 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-    reactive::bind_theme(label, dark_mode_subject, reactive::ThemeRole::Text);
+    ::reactive::bind_theme(label, dark_mode_subject, ::reactive::ThemeRole::Text);
 }
 
 void set_visible(lv_obj_t* obj, bool visible) {
@@ -93,7 +93,7 @@ void TitleBar::build() {
     lv_obj_set_size(core_obj_, LV_PCT(100), kTitleBarHeight);
     lv_obj_align(core_obj_, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_clear_flag(core_obj_, LV_OBJ_FLAG_SCROLLABLE);
-    reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), reactive::ThemeRole::Bar);
+    ::reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Bar);
 
     title_label_ = lv_label_create(core_obj_);
     lv_label_set_text(title_label_, "");
@@ -102,7 +102,7 @@ void TitleBar::build() {
     const lv_font_t* title_font = assets_.load_standard_font(14);
     lv_obj_set_style_text_font(title_label_, title_font ? title_font : &lv_font_montserrat_14, 0);
     lv_obj_align(title_label_, LV_ALIGN_LEFT_MID, 8, 0);
-    reactive::bind_theme(title_label_, view_model_.dark_mode_subject(), reactive::ThemeRole::Text);
+    ::reactive::bind_theme(title_label_, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Text);
 
     auto* status = lv_obj_create(core_obj_);
     lv_obj_remove_style_all(status);

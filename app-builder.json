@@ -3,11 +3,13 @@
   "package_name": "threatmatrix",
   "version": "0.1.0",
   "description": "Wireless security audit and analysis toolkit for CardputerZero",
-
   "store": {
     "summary": "Portable Wi-Fi, Bluetooth and RF security auditing for Cardputer Zero",
-    "description": "Threat Matrix is a keyboard-driven wireless security audit toolkit for M5Stack Cardputer Zero (320x170 LVGL GUI). It is a Linux port of the HaleHound-CYD audit suite, rebuilt on the Linux radio stack instead of ESP32. Current status: the application shell is in place and no radio modules are implemented yet; see the repository roadmap. Modules that need external radio hardware show an honest 'module required' state instead of faking results. Use only on networks and systems you own or are authorized to test.",
-    "categories": ["Security", "System Tools"],
+    "description": "Threat Matrix is a keyboard-driven security audit toolkit for M5Stack Cardputer Zero (320x170 LVGL GUI). Current build: Wi-Fi AP scanner with CSV/JSONL loot; monitor-mode AP/client capture via airodump-ng (pcap+CSV); BLE device scanner; guided nmap host discovery and fast port scans; loot browser; root-backed tool catalog for Wi-Fi/Bluetooth/network/IR/serial/I2C/SPI/GPIO/system diagnostics; Signal Matrix RSSI/spectrum/waterfall view; interactive terminal. Modules that need missing hardware or tools show honest unavailable states instead of fake results. Use only on networks and systems you own or are authorized to test.",
+    "categories": [
+      "Security",
+      "System Tools"
+    ],
     "screenshots": [
       "screenshot/app-simulator-dark-darwin.png",
       "screenshot/app-simulator-light-darwin.png"
@@ -15,7 +17,10 @@
     "icon": "assets/images/threatmatrix.png",
     "license": "MIT",
     "source_repo": "https://github.com/NaustudentX18/threatmatrix",
-    "author": { "github": "NaustudentX18", "display_name": "NaustudentX18" },
+    "author": {
+      "github": "NaustudentX18",
+      "display_name": "NaustudentX18"
+    },
     "share_code": "TODO",
     "permissions": {
       "camera": false,

@@ -6,9 +6,14 @@
 
 #include "capabilities.h"
 
+#include "executable.h"
 #include "paths.h"
 
 #include <algorithm>
+
+#include <cstdlib>
+
+#include <unistd.h>
 #include <cctype>
 #include <cerrno>
 #include <cstdio>
@@ -37,7 +42,11 @@ std::string read_command(const char* command, int* exit_code = nullptr) {
     if (exit_code != nullptr) {
         *exit_code = -1;
     }
-    FILE* pipe = popen(command, "r");
+    // User services often lack the system sbin dirs on PATH; `iw` lives in
+    // /usr/sbin, so extend PATH for the shell that runs the probe.
+    const std::string shell_command =
+        std::string("PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\" ") + command;
+    FILE* pipe = popen(shell_command.c_str(), "r");
     if (!pipe) {
         return output;
     }
@@ -53,8 +62,7 @@ std::string read_command(const char* command, int* exit_code = nullptr) {
 }
 
 bool command_exists(const char* name) {
-    const std::string output = read_command((std::string("command -v ") + name + " 2>/dev/null").c_str());
-    return !output.empty();
+    return !find_executable(name).empty();
 }
 
 std::vector<std::string> wireless_interfaces() {
@@ -291,6 +299,13 @@ bool version_at_least(const std::string& version, int required_major, int requir
     return minor >= required_minor;
 }
 
+bool binary_exists(const char* name) {
+    if (name == nullptr || name[0] == '\0') {
+        return false;
+    }
+    return !find_executable(name).empty();
+}
+
 CapabilityStatus probe_capability(Capability capability) {
     CapabilityStatus status;
     switch (capability) {
@@ -341,7 +356,7 @@ CapabilityStatus probe_capability(Capability capability) {
             break;
         }
         int iw_exit = 0;
-        const auto modes = parse_iw_list(read_command("iw list 2>/dev/null", &iw_exit));
+        const auto modes = parse_iw_list(read_command("timeout 10 iw list 2>/dev/null", &iw_exit));
         if (iw_exit != 0) {
             // Empty output from a failed command is not evidence about the
             // radio; say what actually went wrong.
@@ -360,11 +375,22 @@ CapabilityStatus probe_capability(Capability capability) {
         }
         break;
     }
-    case Capability::WifiInject:
-        // Injection cannot be proven without transmitting a frame, and this
-        // build has no verified injection self-test. Never claim it.
-        status.detail = "packet injection is not verified on this device (see docs/DEVICE-NOTES.md, M0)";
+    case Capability::WifiInject: {
+        // Only report injection after an explicit on-device self-test wrote
+        // the verification marker. Never claim it from `iw list` alone.
+        const std::filesystem::path marker =
+            std::filesystem::path(data_root()) / "wifi_inject_verified";
+        std::ifstream file(marker);
+        std::string line;
+        if (std::getline(file, line) && !line.empty()) {
+            status.available = true;
+            status.detail = "verified injection: " + line;
+        }
+        else {
+            status.detail = "packet injection is not verified on this device; run Wi-Fi > Injection test";
+        }
         break;
+    }
     case Capability::BleScan: {
         if (!bluetooth_adapter_present()) {
             status.detail = "no Bluetooth adapter found";
@@ -439,6 +465,27 @@ CapabilityStatus probe_capability(Capability capability) {
         break;
     }
     return status;
+}
+
+bool set_wifi_injection_verified(const std::string& detail) {
+    std::string error;
+    const std::string root = data_root();
+    if (!ensure_directory(root, error)) {
+        return false;
+    }
+    const std::string path = root + "/wifi_inject_verified";
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    if (!stream) {
+        return false;
+    }
+    stream << detail << "\n";
+    stream.close();
+    return static_cast<bool>(stream);
+}
+
+void clear_wifi_injection_verified() {
+    std::error_code error;
+    std::filesystem::remove(std::filesystem::path(data_root()) / "wifi_inject_verified", error);
 }
 
 void CapabilityMonitor::refresh() {

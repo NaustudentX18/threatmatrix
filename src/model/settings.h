@@ -43,10 +43,20 @@ int32_t cycle_supported_value(const std::vector<int32_t>& values, int32_t curren
 const char* language_id(Language language);
 Language language_from_id(const std::string& id, Language fallback = Language::System);
 
+// Accent theme selector values. These ids are persisted as display.accent
+// and cycled by the Settings "Accent theme" row.
+enum class AccentThemeId {
+    Pink,
+    Orange,
+    Teal,
+    Blue,
+};
+
 // Everything the shell persists between runs. PIN material is stored as a
 // salted hash, never as the PIN itself.
 struct Settings {
     ColorMode color_mode{ColorMode::Dark};
+    AccentThemeId accent_theme{AccentThemeId::Pink};
     int32_t brightness_percent{80};
     int32_t screen_timeout_seconds{0};
     int32_t rotation_degrees{0};
@@ -55,6 +65,9 @@ struct Settings {
     std::string pin_salt;
     std::string pin_hash;
     bool first_run_ack{false};
+    // Where "Export loot" copies the loot tree (e.g. an SMB mount or a
+    // directory on the PC). Empty disables the export action.
+    std::string export_dest;
 
     bool dark_mode() const {
         return color_mode == ColorMode::Dark;

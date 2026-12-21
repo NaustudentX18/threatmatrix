@@ -63,9 +63,19 @@ std::string parse_bluez_version(const std::string& version_output);
 // True when major.minor >= required_major.required_minor.
 bool version_at_least(const std::string& version, int required_major, int required_minor);
 
+// True when `name` resolves to an executable on $PATH. Fork-free (access(2)
+// over the PATH dirs), so it is cheap enough to call per catalog row. Used
+// for the honest "is the tool installed?" state of command-backed modules.
+bool binary_exists(const char* name);
+
 // Probes the live system. Read-only and cheap; never transmits and never
 // disturbs an attached module.
 CapabilityStatus probe_capability(Capability capability);
+
+// Injection is only reported available after an explicit on-device
+// aireplay-ng --test success. These helpers persist that verified state.
+bool set_wifi_injection_verified(const std::string& detail);
+void clear_wifi_injection_verified();
 
 // Caches probe results. refresh() re-probes everything; status() probes on
 // first use. Modules ask for a fresh probe when they are opened.

@@ -38,6 +38,13 @@ ModuleScreen::ModuleScreen(ModuleContext& context)
     init();
 }
 
+void ModuleScreen::build_content(lv_obj_t* content) {
+    // Empty on purpose: the status/module UI is built by render_state(),
+    // which set_state() calls from begin() on on_open(). BaseScreen::init()
+    // (invoked by this class's ctor) only needs the override to exist.
+    (void)content;
+}
+
 void ModuleScreen::on_open() {
     begin();
 }
@@ -182,7 +189,8 @@ void ModuleScreen::show_confirmation() {
         lv_obj_add_flag(confirm_row_, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(confirm_row_, LV_OBJ_FLAG_SCROLLABLE);
         reactive::bind_theme(confirm_row_, view_model().dark_mode_subject(), reactive::ThemeRole::Button);
-        lv_obj_set_style_border_color(confirm_row_, lv_color_hex(view::color::kAccentPink), LV_STATE_FOCUSED);
+        reactive::bind_theme_focus_border(confirm_row_, view_model().dark_mode_subject(), view_model().accent_subject(),
+                                          reactive::ThemeRole::Button);
         lv_obj_set_style_border_width(confirm_row_, 2, LV_STATE_FOCUSED);
         lv_obj_add_event_cb(confirm_row_, confirm_clicked_cb, LV_EVENT_CLICKED, this);
 

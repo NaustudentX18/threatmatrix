@@ -8,7 +8,8 @@
 
 namespace viewmodel {
 
-BaseViewModel::BaseViewModel() : dark_mode_subject_(true), quit_requested_subject_(false) {
+BaseViewModel::BaseViewModel()
+    : dark_mode_subject_(true), quit_requested_subject_(false), accent_subject_(lv_color_hex(0xe74670)) {
 }
 
 BaseViewModel::~BaseViewModel() = default;
@@ -29,8 +30,16 @@ void BaseViewModel::set_dark_mode(bool enabled) {
     dark_mode_subject_.set(enabled);
 }
 
+void BaseViewModel::set_accent(lv_color_t accent) {
+    accent_subject_.set(accent);
+}
+
 void BaseViewModel::request_quit() {
     quit_requested_subject_.set(true);
+}
+
+lv_subject_t* BaseViewModel::accent_subject() {
+    return accent_subject_.native();
 }
 
 } // namespace viewmodel

@@ -48,10 +48,10 @@ TEST(keymap_digits_and_symbols) {
 TEST(keymap_special_keys) {
     CHECK_EQ(platform::map_key_code(KEY_SYSRQ, false), platform::kKeyPrintScreen);
     CHECK_EQ(platform::map_key_code(KEY_HELP, false), platform::kKeyHelp);
+    CHECK_EQ(platform::map_key_code(KEY_F12, false), platform::kKeyExport);
 }
 
 TEST(keymap_unknown_code_is_zero) {
-    CHECK_EQ(platform::map_key_code(KEY_F12, false), static_cast<uint32_t>(0));
     CHECK_EQ(platform::map_key_code(KEY_CAPSLOCK, true), static_cast<uint32_t>(0));
 }
 

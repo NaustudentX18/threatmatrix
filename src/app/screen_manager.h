@@ -39,6 +39,7 @@ public:
     bool pop() override;
 
     void push_first_run(std::function<void()> on_acknowledge);
+    void push_pin_lock();
 
     screen::BaseScreen* current();
     lv_obj_t* current_screen() const;

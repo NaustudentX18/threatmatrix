@@ -93,3 +93,92 @@ Where this file and `~/.omp/agent/AGENTS.md` disagree, AGENTS.md wins.
   (`systemctl --user stop APPLaunch.service`, test, then restart).
 - Do not remember `192.168.4.11`; resolve by MAC `f0:40:af:90:71:42`.
 - Do not delete `/var/swap` on the device (zram BindsTo dependency).
+
+## 2026-12-15 — full-build + M2 device verification
+
+Installed package: `dist/threatmatrix_0.1.0_rev1_arm64.deb`, `/usr/bin/threatmatrix`
+sha256 `87ddf8fec517cba7d4c9a8bec025ed95d36d45d9ce57c45129e49f0d5b179b83`.
+Driven on the real panel with a throwaway uinput virtual keyboard
+(`/dev/uinput`, created as root, discovered by the app's evdev scan) while
+`APPLaunch.service` was stopped; APPLaunch was restarted afterwards and is
+active. No physical keys were pressed by a human.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Launch on panel, titlebar Wi-Fi/battery/clock | PASS — `/dev/fb0` (`panel-mipi-dbid`), Wi-Fi icon, battery %, clock visible | `docs/evidence/2026-12-15/verify_root.png` |
+| Signal Matrix (M2) | PASS — live RSSI `-31…-35 dBm Dustys-NBN` from `iw dev wlan0 link`, RSSI chart line, spectrum trace, scrolling waterfall; synthetic RF feed labelled `SYNTHETIC RF` | `docs/evidence/2026-12-15/verify_matrix.png` |
+| Searchable menu filter | PASS — typing `scan` narrows Wi-Fi to `Scan networks`, filter text visible, ESC clears | `docs/evidence/2026-12-15/verify_filter.png` |
+| Data-driven tool catalog + ProcessRunner | PASS — `Interface info` (`iw dev`) streamed real output on device; gate shows `ready` | `docs/evidence/2026-12-15/verify_tool.png` |
+| User script discovery | PASS — executable dropped in `~/.local/share/threatmatrix/scripts/` produced a `User scripts` category on next launch (test script removed after) | `docs/evidence/2026-12-15/verify_scripts.png` |
+| Interactive terminal + sudo escalation | PASS — typed `sudo id`, output `uid=0(root) gid=0(root) groups=0(root)` | `docs/evidence/2026-12-15/verify_terminal.png` |
+| Back navigation | PASS — matrix ESC → Signal category → root, focus restored | `docs/evidence/2026-12-15/esc1.png`, `esc2.png` |
+| 10-minute RSS soak (Signal Matrix) | PASS — VmRSS 11076 → 11076 kB, range 10868–11116 kB (≈±250 kB noise, no growth) | 40 samples/15 s, 2026-12-15 12:40–12:50 UTC (M2 widgets build; final build differs only in idle-sleep + filter UI, re-checked VmRSS 10.2 MB) |
+| Render CPU (Signal Matrix) | PASS — 33 ticks / 10 s = 3.3% and 28 ticks / 5 s = 5.6% of one core at 150 ms feed (~6.7 fps); idle root 8 ticks / 10 s = 0.8% | `/proc/<pid>/stat` utime+stime |
+
+Device-only bugs found and fixed during this pass:
+
+- `iw` lives in `/usr/sbin`, which the APPLaunch user-service PATH omits →
+  capability probe said "iw not installed" and catalog tools failed. Added
+  `platform::find_executable` (`src/platform/executable.*`, PATH + sbin
+  fallback) used by `binary_exists`, capability probes and `ProcessRunner`.
+- User scripts were scanned from `""` instead of `platform::user_scripts_dir()`.
+- `lv_delay_ms()` in the shell's main loop busy-spun (98.5% CPU even idle);
+  registered a sleeping `lv_delay_set_cb` in `app.cpp` (idle 0.8%).
+- Category list covered the filter textarea (typed filter invisible) and the
+  textarea padding clipped its single-line text; both fixed.
+- Canvas widgets did not assign `core_obj_` (root() was null → LVGL assert);
+  fixed, and direct canvas writes flush the draw-buf cache.
+## 2026-12-15 — gap sweep: structured modules, root tools, loot (device verified)
+
+Installed package: `dist/threatmatrix_0.1.0_rev1_arm64.deb`, `/usr/bin/threatmatrix`
+sha256 `9e964201847eb020d4cd4e11ad4c2d893ab2bb01e42bdae910a2ff8ea21ffe05`.
+Host tests: **84 pass, 0 fail**. APPLaunch stopped during direct runs, restarted
+and active afterwards; test loot removed; wlan1 restored to managed.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Wi-Fi AP scanner (`iw dev wlan1 scan`, root) | PASS — 19–21 APs parsed into structured list (SSID/hidden, channel, dBm, security/WPS), detail on Enter, CSV + JSONL in loot (0600) | `docs/evidence/2026-12-15/verify_wifi_scan.png` |
+| Wi-Fi Monitor workspace (airodump-ng, root) | PASS — airmon-ng monitor VIF on wlan1, live parsed AP + client list (e.g. 12 APs / 4 clients), saves `-01.cap` + `-01.csv` to loot; ESC stops airodump and restores wlan1 to managed | `docs/evidence/2026-12-15/verify_wifi_monitor.png` |
+| BLE Scanner (btmgmt, root) | PASS — rfkill unblock + hciconfig up + btmgmt power/le on + 8s `btmgmt find`; parsed devices with address/RSSI/type, CSV + JSONL in loot | `docs/evidence/2026-12-15/verify_ble_scan.png` |
+| Host scan (nmap `-sn` root + per-host `-Pn -F -T4`) | PASS — 11 hosts on 192.168.4.0/22 with MAC/vendor; Enter on host streamed fast port scan (found 990/3000/6000 on .29); saved to loot | `verify_host_scan.png`, `verify_host_port.png` |
+| Loot browser | PASS — lists loot files with sizes, Enter previews CSV/text (capped), ESC returns | `verify_loot.png`, `verify_loot_preview.png` |
+| Root catalog tool (I2C scan) | PASS — `sudo -n -- i2cdetect -y 1` via ProcessRunner as_root; output streamed | `verify_i2c.png` |
+| IR tools | PASS — `ir-ctl --features` shows lirc0 send + lirc1 receive | session capture |
+| Module catalog | PASS — Wi-Fi, Bluetooth, Network, Signal, Hardware I/O (13), System (4), Loot, Settings, About, Terminal all registered; unique ids/fields tested | `verify_root.png` (older root) |
+
+**Monitor-mode incident (important):** creating a monitor VIF on `wlan1` while the
+interface is DOWN with `iw dev wlan1 interface add tmmon type monitor` deadlocked the
+rtl8821au driver in the kernel (rtnl mutex stuck, every `ip`/`sudo` blocked; device
+ended up stuck mid-shutdown until a physical power cycle). Creating monitor mode
+through the app/airmon-ng **after** `ip link set wlan1 up` as root works reliably and
+restores to managed on stop. Never add a monitor VIF while wlan1 is down.
+
+**Recovery path when wedged:** `busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager Reboot b true`
+initiates shutdown, but hung tasks can block it; physical power switch is the only
+guaranteed recovery. `sudo pkill -f <pattern>` can match the remote shell's own command
+line — kill by PID/inspect first.
+
+Still not implemented from `docs/GAP-ANALYSIS.md`: active Wi-Fi/BLE attacks (deauth,
+beacon/auth flood, Evil Portal credential capture, Karma, BLE spam/spoof/HID), injection
+verification, probe/station sniffers, per-channel packet monitor, WiFi Guardian/jam
+detect, GATT enum, GPS/CC1101/NFC/RFID/LoRa suites, BadUSB/USB gadget, WebUI/Web KVM, PIN
+lock/stealth, i18n, reporting/automation, packet-filter capture presets.
+
+## 2026-12-15 — live sniffer verification and focus/input fixes
+- Live tcpdump-based passive screens confirmed on FogoPuter:
+  - Packet monitor: 297 frames in 7 s across hopped channels 1,2,5,6,7,8,9,10,11,12,13 (chars/type counters parsed from radiotap lines). Evidence: docs/evidence/2026-12-15/verify_packet_monitor.png
+  - Probe sniffer: captured a real probe request (Telstra354..., 2 probes, -86 dBm) with channel hopping; CSV loot saved. Evidence: verify_probe_sniffer.png
+  - WiFi Guardian: tcpdump deauth/disassoc filter running, clean stop restores wlan1 managed. Evidence: verify_wifi_guardian.png
+- Fixed fresh-root focus: FocusList::add_row no longer removes/re-adds all rows (those FOCUSED events corrupted selected_, making root open on Settings and filtered lists misselect). Root now opens on Wi-Fi row 0.
+- Fixed ESC tracking when a previous key's release was lost: an ESC press can replace a stale tracked key so back/exit contract remains usable.
+- Shared model::parse_tcpdump_80211_line parser + unit tests cover beacon/data/control/probe/deauth lines (89 tests pass).
+- Final package installed: sha256 /usr/bin/threatmatrix = 52ae8893029de933da4f66c9dac7ae23da34ff1f0c0fcad5a9f2815b10f32f91; APPLaunch.service active, wlan1 managed, no leftover tcpdump/airmon state.
+
+## 2026-12-15 — dual-band monitor + Controls scripts
+- Dedicated adapter is USB Realtek 8812AU/8821AU (`0bda:0811`), supported bands 2.4 and 5 GHz (phy1). `iw phy phy1 info` frequencies parsed at runtime; disabled channels skipped; radar channels accepted by rtl8821au (tested 5180, 5260, 5500, 5745, 5825 MHz + frame capture on 5180).
+- `platform::channel_hop_script()` now interleaves all supported 2.4/5/6 GHz channels; live Packet monitor showed `2.4+5 GHz` and captured both 2.4 (ch 1–12) and 5 GHz (ch 36–64) in 7 s. Evidence: `docs/evidence/2026-12-15/verify_dualband_packet_monitor.png`.
+- Wi-Fi Monitor runs `airodump-ng --band abg` and labels capture band summary; Probe/Guardian/Packet screens show band summary in status.
+- New `Controls` category backed by installed `assets/scripts/radio-ctl.sh`:
+  - All radios ON/OFF, Wi-Fi adapter ON/OFF/reset, Monitor ON/OFF, Uplink ON/OFF, Wi-Fi rfkill ON/OFF, Bluetooth ON/OFF, cleanup jobs, radios status.
+  - Tested live via SSH: wifi-adapter-off/on, monitor-on/off (wlan1 restore managed), bt-off/on (rfkill state verified), status; UI `Radios status` verified with screenshot. `all-off`/`uplink-off` intentionally not run over SSH (would drop the management link); syntax checked with `sh -n`.
+- Host tests: 90/90 pass. Installed package sha256: `25a73abeb39b07d33955771b60ef9e8a6d9b3bd9e883bb920151422ff60ae52b`; APPLaunch.service active; wlan1 managed.

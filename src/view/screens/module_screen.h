@@ -48,6 +48,11 @@ protected:
     virtual void stop_module() {
     }
 
+    // Module screens build their UI in render_state(), driven by set_state()
+    // from on_open(). BaseScreen::init() -- called from this class's ctor --
+    // requires this pure virtual to be overridden, so supply an empty one.
+    void build_content(lv_obj_t* content) override;
+
     ModuleContext& context();
 
 private:

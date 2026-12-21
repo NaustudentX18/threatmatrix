@@ -102,6 +102,43 @@ void bind_theme(lv_obj_t* obj, Subject& dark_mode_subject, ThemeRole role) {
     bind_theme(obj, dark_mode_subject.native(), role);
 }
 
+void focus_border_observer(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = lv_observer_get_target_obj(observer);
+    if (!obj) {
+        return;
+    }
+    lv_obj_set_style_border_color(obj, lv_subject_get_color(subject), LV_STATE_FOCUSED);
+}
+
+void bind_theme_focus_border(lv_obj_t* obj,
+                             lv_subject_t* dark_mode_subject,
+                             lv_subject_t* accent,
+                             ThemeRole role) {
+    if (!obj || !accent) {
+        return;
+    }
+    // The focused border follows the accent theme colour.
+    lv_subject_add_observer_obj(accent, focus_border_observer, obj, nullptr);
+    // Base styling (radius, border width, base colour) still follows the
+    // dark/light subject so the widget keeps its non-focused appearance.
+    bind_theme(obj, dark_mode_subject, role);
+}
+
+void accent_text_observer(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = lv_observer_get_target_obj(observer);
+    if (!obj) {
+        return;
+    }
+    lv_obj_set_style_text_color(obj, lv_subject_get_color(subject), 0);
+}
+
+void bind_theme_accent_text(lv_obj_t* obj, lv_subject_t* accent) {
+    if (!obj || !accent) {
+        return;
+    }
+    lv_subject_add_observer_obj(accent, accent_text_observer, obj, nullptr);
+}
+
 void bind_bool_text(lv_obj_t* label,
                     lv_subject_t* bool_subject,
                     const char* false_text,

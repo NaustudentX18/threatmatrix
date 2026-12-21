@@ -49,6 +49,11 @@ public:
     // closing a modal; false lets the shell pop the screen.
     virtual bool handle_back();
 
+    // Called by the shell's global key listener (F12 / kKeyExport). Screens
+    // that own exportable data override this; the default does nothing.
+    virtual void export_loot_now() {
+    }
+
     // Key reference for the help popup on this screen.
     virtual view::widgets::HelpContent help_content() const;
 

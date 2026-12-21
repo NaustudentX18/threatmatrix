@@ -30,8 +30,20 @@ if(APP_INSTALL_SYSTEMD_SERVICE)
     )
 endif()
 
-install(TARGETS ${PROJECT_NAME}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+install(FILES "${APP_GENERATED_DIR}/${PROJECT_NAME}.stripped"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
+    RENAME ${PROJECT_NAME}
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+)
+
+# CPack DEB archives the build-tree binary as-is. Strip a copy first so
+# the .deb stays small; the build tree keeps debug symbols for gdb.
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:${PROJECT_NAME}>"
+        "${APP_GENERATED_DIR}/${PROJECT_NAME}.stripped"
+    COMMAND ${CMAKE_STRIP} "${APP_GENERATED_DIR}/${PROJECT_NAME}.stripped"
+    BYPRODUCTS "${APP_GENERATED_DIR}/${PROJECT_NAME}.stripped"
 )
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/threatmatrix.conf"
@@ -40,6 +52,11 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/threatmatrix.conf"
 
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/audio/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/${APP_NAME}/audio"
+    PATTERN ".DS_Store" EXCLUDE
+)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/scripts/"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/${APP_NAME}/scripts"
+    FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
     PATTERN ".DS_Store" EXCLUDE
 )
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/"

@@ -7,7 +7,9 @@
 #include "settings_screen.h"
 
 #include "asset_manager.h"
+#include "bindings.h"
 #include "device_status.h"
+#include "sha256.h"
 #include "settings_store.h"
 #include "toast.h"
 
@@ -79,9 +81,12 @@ void SettingsScreen::build_content(lv_obj_t* content) {
     list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
     list_->add_row("Colour mode");
+    list_->add_row("Accent theme");
     list_->add_row("Brightness");
     list_->add_row("Screen timeout");
     list_->add_row("Rotation");
+    list_->add_row("PIN lock");
+    list_->add_row("Loot export");
     // Device info is read-only (adjust() ignores these rows) but must stay
     // focusable: the list only scrolls when a row takes focus, so a disabled
     // row below the fold could never be brought into view on the panel.
@@ -114,6 +119,25 @@ void SettingsScreen::adjust(int32_t index, int direction) {
                                                                        : model::ColorMode::Dark;
         });
         break;
+    case kRowAccentTheme:
+        commit([](model::Settings& next) {
+            switch (next.accent_theme) {
+            case model::AccentThemeId::Pink:
+                next.accent_theme = model::AccentThemeId::Orange;
+                break;
+            case model::AccentThemeId::Orange:
+                next.accent_theme = model::AccentThemeId::Teal;
+                break;
+            case model::AccentThemeId::Teal:
+                next.accent_theme = model::AccentThemeId::Blue;
+                break;
+            case model::AccentThemeId::Blue:
+                next.accent_theme = model::AccentThemeId::Pink;
+                break;
+            }
+        });
+        break;
+
     case kRowBrightness:
         commit([direction](model::Settings& next) {
             next.brightness_percent = std::clamp(next.brightness_percent + direction * kBrightnessStepPercent,
@@ -132,6 +156,12 @@ void SettingsScreen::adjust(int32_t index, int direction) {
             next.rotation_degrees =
                 model::cycle_supported_value(model::supported_rotations(), next.rotation_degrees, direction);
         });
+        break;
+    case kRowPin:
+        open_pin_prompt(!context_.settings.settings().pin_enabled);
+        break;
+    case kRowLootExport:
+        open_export_prompt();
         break;
     default:
         // Device info rows are read-only.
@@ -154,14 +184,171 @@ void SettingsScreen::refresh() {
 
     const auto& settings = context_.settings.settings();
     list_->set_row_value(kRowColorMode, settings.dark_mode() ? "Dark" : "Light");
+    list_->set_row_value(kRowAccentTheme,
+                         settings.accent_theme == model::AccentThemeId::Orange
+                             ? "Orange"
+                             : settings.accent_theme == model::AccentThemeId::Teal
+                                   ? "Teal"
+                                   : settings.accent_theme == model::AccentThemeId::Blue
+                                         ? "Blue"
+                                         : "Pink");
     list_->set_row_value(kRowBrightness, std::to_string(settings.brightness_percent) + "%");
     list_->set_row_value(kRowScreenTimeout, timeout_label(settings.screen_timeout_seconds));
     list_->set_row_value(kRowRotation, std::to_string(settings.rotation_degrees) + " deg");
+    list_->set_row_value(kRowPin, settings.pin_enabled ? "On" : "Off");
+    list_->set_row_value(kRowLootExport, settings.export_dest.empty() ? "Not set" : settings.export_dest);
 
     const auto status = platform::read_device_status();
     list_->set_row_value(kRowWifi, wifi_label(status));
     list_->set_row_value(kRowEthernet, ethernet_label(status));
     list_->set_row_value(kRowBattery, battery_label(status));
+}
+
+void SettingsScreen::open_pin_prompt(bool disabling) {
+    prompt_disabling_ = disabling;
+    ensure_prompt_box();
+    lv_textarea_set_password_mode(prompt_input_, true);
+    lv_textarea_set_max_length(prompt_input_, 4);
+    lv_textarea_set_accepted_chars(prompt_input_, "0123456789");
+    lv_label_set_text(prompt_label_, prompt_disabling_ ? "Enter current PIN to disable lock"
+                                                        : "Set a 4-digit PIN");
+    lv_label_set_text(prompt_hint_, "ENTER confirm  ESC cancel");
+    lv_textarea_set_text(prompt_input_, "");
+    open_prompt();
+}
+
+void SettingsScreen::ensure_prompt_box() {
+    if (prompt_box_) {
+        return;
+    }
+    const lv_font_t* font = assets().load_standard_font(10, app::StandardFontWeight::Regular);
+    const lv_font_t* face = font ? font : &lv_font_montserrat_10;
+    prompt_box_ = lv_obj_create(content());
+    lv_obj_remove_style_all(prompt_box_);
+    lv_obj_set_size(prompt_box_, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_pad_all(prompt_box_, 8, 0);
+    lv_obj_set_style_bg_opa(prompt_box_, LV_OPA_COVER, 0);
+    reactive::bind_theme(prompt_box_, view_model().dark_mode_subject(), reactive::ThemeRole::Surface);
+
+    prompt_label_ = lv_label_create(prompt_box_);
+    lv_obj_set_pos(prompt_label_, 4, 6);
+    lv_obj_set_width(prompt_label_, 300);
+    lv_obj_set_style_text_font(prompt_label_, face, 0);
+    reactive::bind_theme(prompt_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
+
+    prompt_input_ = lv_textarea_create(prompt_box_);
+    lv_obj_set_width(prompt_input_, 140);
+    lv_obj_set_height(prompt_input_, 28);
+    lv_obj_set_pos(prompt_input_, 4, 28);
+    lv_textarea_set_one_line(prompt_input_, true);
+    lv_obj_add_event_cb(prompt_input_, pin_ready_cb, LV_EVENT_READY, this);
+
+    prompt_hint_ = lv_label_create(prompt_box_);
+    lv_obj_set_pos(prompt_hint_, 4, 64);
+    lv_obj_set_style_text_font(prompt_hint_, face, 0);
+    reactive::bind_theme(prompt_hint_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
+    lv_obj_add_flag(prompt_box_, LV_OBJ_FLAG_HIDDEN);
+}
+
+void SettingsScreen::open_prompt() {
+    lv_obj_remove_flag(prompt_box_, LV_OBJ_FLAG_HIDDEN);
+    if (list_) {
+        lv_obj_add_flag(list_->root(), LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_group_focus_obj(prompt_input_);
+}
+
+void SettingsScreen::close_pin_prompt() {
+    if (prompt_box_) {
+        lv_obj_add_flag(prompt_box_, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (list_) {
+        lv_obj_remove_flag(list_->root(), LV_OBJ_FLAG_HIDDEN);
+        list_->focus_selected();
+    }
+}
+
+void SettingsScreen::pin_ready_cb(lv_event_t* event) {
+    auto* self = static_cast<SettingsScreen*>(lv_event_get_user_data(event));
+    if (!self) {
+        return;
+    }
+    // One input, two prompts: pick the submit handler by password mode.
+    if (lv_textarea_get_password_mode(self->prompt_input_)) {
+        self->submit_pin();
+    }
+    else {
+        self->submit_export_dest();
+    }
+}
+
+void SettingsScreen::open_export_prompt() {
+    prompt_disabling_ = false;
+    ensure_prompt_box();
+    lv_textarea_set_password_mode(prompt_input_, false);
+    lv_textarea_set_max_length(prompt_input_, 120);
+    lv_textarea_set_accepted_chars(prompt_input_, nullptr);
+    lv_label_set_text(prompt_label_, "Loot export destination:");
+    lv_label_set_text(prompt_hint_, "Absolute path (e.g. /mnt/pc-share)\nENTER confirm  ESC cancel");
+    lv_textarea_set_text(prompt_input_, context_.settings.settings().export_dest.c_str());
+    open_prompt();
+}
+
+void SettingsScreen::close_export_prompt() {
+    close_pin_prompt();
+}
+
+void SettingsScreen::submit_export_dest() {
+    if (!prompt_input_) {
+        return;
+    }
+    const std::string dest = lv_textarea_get_text(prompt_input_);
+    if (dest.empty()) {
+        if (toast_) {
+            toast_->show("Export destination is empty", view::widgets::ToastTone::Warning, 2400);
+        }
+        return;
+    }
+    commit([dest](model::Settings& next) { next.export_dest = dest; });
+    close_export_prompt();
+}
+
+void SettingsScreen::submit_pin() {
+    if (!prompt_input_) {
+        return;
+    }
+    const std::string pin = lv_textarea_get_text(prompt_input_);
+    if (pin.size() != 4) {
+        if (toast_) {
+            toast_->show("PIN must be 4 digits", view::widgets::ToastTone::Warning, 2400);
+        }
+        return;
+    }
+    if (prompt_disabling_) {
+        const auto& current = context_.settings.settings();
+        if (model::sha256_hex(current.pin_salt + ":" + pin) != current.pin_hash) {
+            if (toast_) {
+                toast_->show("Wrong PIN", view::widgets::ToastTone::Error, 2400);
+            }
+            lv_textarea_set_text(prompt_input_, "");
+            return;
+        }
+        commit([](model::Settings& next) {
+            next.pin_enabled = false;
+            next.pin_salt.clear();
+            next.pin_hash.clear();
+        });
+    }
+    else {
+        const std::string salt = std::to_string(lv_tick_get()) + "-" + std::to_string(std::rand());
+        const std::string hash = model::sha256_hex(salt + ":" + pin);
+        commit([salt, hash](model::Settings& next) {
+            next.pin_enabled = true;
+            next.pin_salt = salt;
+            next.pin_hash = hash;
+        });
+    }
+    close_pin_prompt();
 }
 
 } // namespace screen

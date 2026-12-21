@@ -19,10 +19,13 @@
 #include "screenshot_service.h"
 #include "settings_store.h"
 #include "theme.h"
+#include "ui_const.h"
 #include "toast.h"
 
+#include <chrono>
 #include <csignal>
 #include <string>
+#include <thread>
 
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
@@ -62,6 +65,13 @@ void quit_requested_observer(lv_observer_t* observer, lv_subject_t* subject) {
     if (running && lv_subject_get_int(subject)) {
         *running = false;
     }
+}
+
+// LVGL's built-in lv_delay_ms() busy-spins until the tick passes, which pegged
+// the main thread at ~100% CPU even on an idle screen. Sleeping for real keeps
+// the shell responsive while letting the CPU idle between frames/timers.
+void os_delay(uint32_t ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
 // Blanks the panel after the configured idle time. Any key wakes it.
@@ -126,6 +136,15 @@ public:
 private:
     bool handle_key(uint32_t key, bool long_pressed) {
         blanker_.note_activity();
+
+        if (key == platform::kKeyExport) {
+            if (!long_pressed) {
+                if (auto* screen = screens_.current()) {
+                    screen->export_loot_now();
+                }
+            }
+            return true;
+        }
 
         if (key == platform::kKeyPrintScreen) {
             if (!long_pressed) {
@@ -258,6 +277,7 @@ int Application::run() {
     std::signal(SIGTERM, handle_interrupt);
 
     lv_init();
+    lv_delay_set_cb(os_delay);
 
     AssetManager assets;
     for (const auto& root : assets.roots()) {
@@ -273,6 +293,23 @@ int Application::run() {
 
     viewmodel::BaseViewModel view_model;
     view_model.set_dark_mode(settings.settings().dark_mode());
+
+    const auto accent_color_for = [](model::AccentThemeId id) -> lv_color_t {
+        switch (id) {
+        case model::AccentThemeId::Orange:
+            return lv_color_hex(view::color::kAccentOrange);
+        case model::AccentThemeId::Teal:
+            return lv_color_hex(view::color::kAccentTeal);
+        case model::AccentThemeId::Blue:
+            return lv_color_hex(view::color::kAccentBlue);
+        case model::AccentThemeId::Pink:
+        default:
+            return lv_color_hex(view::color::kAccentPink);
+        }
+    };
+    (void)accent_color_for;
+    view::reactive::set_theme_accent(accent_color_for(settings.settings().accent_theme));
+    view_model.set_accent(accent_color_for(settings.settings().accent_theme));
 
 #if USE_DESKTOP
     DesktopSimulatorFrame simulator_frame(assets);
@@ -297,6 +334,9 @@ int Application::run() {
 
     const auto apply_settings = [&](const model::Settings& current) {
         view_model.set_dark_mode(current.dark_mode());
+        const lv_color_t accent = accent_color_for(current.accent_theme);
+        view::reactive::set_theme_accent(accent);
+        view_model.set_accent(accent);
         blanker.set_timeout_seconds(current.screen_timeout_seconds);
 
         std::string brightness_error;
@@ -326,6 +366,9 @@ int Application::run() {
                 LOG_WARN("could not persist first-run acknowledgement: {}", error);
             }
         });
+    }
+    if (settings.settings().pin_enabled) {
+        screen_manager.push_pin_lock();
     }
 
     bool running = true;

@@ -260,6 +260,26 @@ bool load_settings(const std::string& path, model::Settings& settings, std::stri
         settings.color_mode = dark ? model::ColorMode::Dark : model::ColorMode::Light;
     }
 
+    if (const auto* accent = document.find("display", "accent")) {
+        const auto normalized = lowercase(trim(*accent));
+        if (normalized == "pink") {
+            settings.accent_theme = model::AccentThemeId::Pink;
+        }
+        else if (normalized == "orange") {
+            settings.accent_theme = model::AccentThemeId::Orange;
+        }
+        else if (normalized == "teal") {
+            settings.accent_theme = model::AccentThemeId::Teal;
+        }
+        else if (normalized == "blue") {
+            settings.accent_theme = model::AccentThemeId::Blue;
+        }
+        else {
+            error = "invalid value for display.accent";
+            return false;
+        }
+    }
+
     if (!read_int("display", "brightness", settings.brightness_percent) ||
         !read_int("display", "screen_timeout", settings.screen_timeout_seconds) ||
         !read_int("display", "rotation", settings.rotation_degrees) ||
@@ -298,6 +318,9 @@ bool load_settings(const std::string& path, model::Settings& settings, std::stri
     if (const auto* hash = document.find("security", "pin_hash")) {
         settings.pin_hash = *hash;
     }
+    if (const auto* export_dest = document.find("loot", "export_dest")) {
+        settings.export_dest = *export_dest;
+    }
 
     return true;
 }
@@ -312,6 +335,14 @@ bool save_settings(const std::string& path, const model::Settings& settings, std
     }
 
     document.set("display", "colour_mode", settings.dark_mode() ? "dark" : "light");
+    document.set("display", "accent",
+                 settings.accent_theme == model::AccentThemeId::Pink
+                     ? "pink"
+                     : settings.accent_theme == model::AccentThemeId::Orange
+                           ? "orange"
+                           : settings.accent_theme == model::AccentThemeId::Teal
+                                 ? "teal"
+                                 : "blue");
     document.set("display", "brightness", std::to_string(settings.brightness_percent));
     document.set("display", "screen_timeout", std::to_string(settings.screen_timeout_seconds));
     document.set("display", "rotation", std::to_string(settings.rotation_degrees));
@@ -320,6 +351,7 @@ bool save_settings(const std::string& path, const model::Settings& settings, std
     document.set("security", "pin_salt", settings.pin_salt);
     document.set("security", "pin_hash", settings.pin_hash);
     document.set("onboarding", "first_run_ack", bool_text(settings.first_run_ack));
+    document.set("loot", "export_dest", settings.export_dest);
 
     return document.save(path, error);
 }

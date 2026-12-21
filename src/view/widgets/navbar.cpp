@@ -36,7 +36,7 @@ void NavBar::build() {
     lv_obj_set_size(core_obj_, LV_PCT(100), view::kNavBarHeight);
     lv_obj_align(core_obj_, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_clear_flag(core_obj_, LV_OBJ_FLAG_SCROLLABLE);
-    reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), reactive::ThemeRole::Bar);
+    ::reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Bar);
 
     hints_row_ = lv_obj_create(core_obj_);
     lv_obj_remove_style_all(hints_row_);
@@ -96,7 +96,7 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
         lv_obj_set_size(key, key_width, lv_font_get_line_height(key_face));
         lv_obj_set_style_text_font(key, key_face, 0);
         lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_RIGHT, 0);
-        reactive::bind_theme(key, view_model_.dark_mode_subject(), reactive::ThemeRole::Text);
+        ::reactive::bind_theme(key, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Text);
 
         auto* action = lv_label_create(item);
         lv_label_set_text(action, hint.action.c_str());
@@ -104,7 +104,7 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
         lv_obj_set_size(action, action_width, lv_font_get_line_height(action_face));
         lv_obj_set_style_margin_left(action, kHintGap, 0);
         lv_obj_set_style_text_font(action, action_face, 0);
-        reactive::bind_theme(action, view_model_.dark_mode_subject(), reactive::ThemeRole::Text);
+        ::reactive::bind_theme(action, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Text);
     }
 }
 

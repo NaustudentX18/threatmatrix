@@ -130,8 +130,18 @@ void cancel_tracked_key() {
 
 void route_key_state(uint32_t key, bool pressed) {
     if (pressed) {
+        // ESC is the back/exit contract. If another key's release was lost
+        // (SYN_DROPPED, a slow frame), its press would otherwise stay tracked
+        // and ESC would never become the tracked key. Starting an ESC press is
+        // therefore allowed to replace a different tracked key.
+        if (key == LV_KEY_ESC && pressed_key != 0 && pressed_key != LV_KEY_ESC) {
+            held_key_count = 0;
+            if (long_press_timer) {
+                lv_timer_pause(long_press_timer);
+            }
+        }
         held_add(key);
-        if (pressed_key == 0) {
+        if (pressed_key == 0 || (key == LV_KEY_ESC && pressed_key != LV_KEY_ESC)) {
             pressed_key = key;
             press_started_at = lv_tick_get();
             long_press_sent = false;
@@ -408,6 +418,8 @@ uint32_t map_key_code(uint16_t linux_key_code, bool text_entry_focused) {
         return kKeyPrintScreen;
     case KEY_HELP:
         return kKeyHelp;
+    case KEY_F12:
+        return kKeyExport;
     case KEY_SPACE:
         return ' ';
     default:

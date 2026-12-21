@@ -36,8 +36,10 @@ public:
 
     void build() override;
 
-    // Returns the new row's index.
-    int32_t add_row(const std::string& title, const std::string& value = "", bool enabled = true);
+    // Returns the new row's index. `glyph` is an optional Phosphor-Fill.ttf
+    // codepoint string (see ui_const.h); empty renders no icon.
+    int32_t add_row(const std::string& title, const std::string& value = "", bool enabled = true,
+                    const char* glyph = "");
     void clear();
     void set_row_value(int32_t index, const std::string& value);
     void set_row_title(int32_t index, const std::string& title);
@@ -56,12 +58,12 @@ public:
 private:
     struct Row {
         lv_obj_t* object{nullptr};
+        lv_obj_t* icon{nullptr};
         lv_obj_t* title{nullptr};
         lv_obj_t* value{nullptr};
         bool enabled{true};
     };
 
-    void rebuild_group();
     int32_t index_of(const lv_obj_t* object) const;
 
     static void row_key_cb(lv_event_t* event);

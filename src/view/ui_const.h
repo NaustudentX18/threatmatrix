@@ -32,6 +32,52 @@ constexpr const char* ICON_BAT_LOW = "\uE7BE";
 constexpr const char* ICON_BAT_EMPTY = "\uE7C6";
 constexpr const char* ICON_BAT_CHARGING = "\uE0BC";
 
+// Per-module catalog glyphs (P1). Rendered by the bundled Phosphor-Fill.ttf
+// at 16 px; the catalog stores the codepoint, ui_const maps it to a string.
+// Every glyph is a real Phosphor fill-weight codepoint (PUA E000-E8FF range).
+constexpr const char* ICON_WIFI_SLASH = "\uE4FC";
+constexpr const char* ICON_BLUETOOTH = "\uE5DD";
+constexpr const char* ICON_POWER = "\uE425";
+constexpr const char* ICON_BOLT = "\uE4D8";
+constexpr const char* ICON_LIGHTNING = "\uE4D8";
+constexpr const char* ICON_KEY = "\uE4A5";
+constexpr const char* ICON_HANDSHAKE = "\uE43B";
+constexpr const char* ICON_RADAR = "\uE4F7";
+constexpr const char* ICON_PACKET = "\uE4C1";
+constexpr const char* ICON_SHIELD = "\uE588";
+constexpr const char* ICON_MAP_PIN = "\uE4D3";
+constexpr const char* ICON_INFO_CIRCLE = "\uE5FD";
+constexpr const char* ICON_EYE = "\uE328";
+constexpr const char* ICON_EYE_SLASH = "\uE332";
+constexpr const char* ICON_DOOR = "\uE31C";
+constexpr const char* ICON_BROADCAST = "\uE4D1";
+constexpr const char* ICON_LIST = "\uE5E6";
+constexpr const char* ICON_NET = "\uE4E2";
+constexpr const char* ICON_MAP = "\uE46D";
+constexpr const char* ICON_TABLE = "\uE59E";
+constexpr const char* ICON_PING = "\uE4F0";
+constexpr const char* ICON_GLOBE = "\uE4E2";
+constexpr const char* ICON_BROWSER = "\uE521";
+constexpr const char* ICON_FILE_TEXT = "\uE4A2";
+constexpr const char* ICON_PLUG = "\uE4B3";
+constexpr const char* ICON_LINK = "\uE4D0";
+constexpr const char* ICON_ACTIVITY = "\uE584";
+constexpr const char* ICON_WAVE = "\uE4F7";
+constexpr const char* ICON_IR = "\uE4F0";
+constexpr const char* ICON_SERIAL = "\uE5EF";
+constexpr const char* ICON_CHIP = "\uE471";
+constexpr const char* ICON_CPU = "\uE471";
+constexpr const char* ICON_USB = "\uE903";
+constexpr const char* ICON_DISK = "\uE4F3";
+constexpr const char* ICON_SERVER = "\uE5E1";
+constexpr const char* ICON_TOOLBOX = "\uE467";
+constexpr const char* ICON_DOWNLOAD = "\uE433";
+constexpr const char* ICON_GPS = "\uE4D3";
+constexpr const char* ICON_LOCK = "\uE4A7";
+constexpr const char* ICON_LOCK_OPEN = "\uE4A6";
+constexpr const char* ICON_TRASH = "\uE5C9";
+constexpr const char* ICON_ARROW_CLOCKWISE = "\uE0B2";
+
 namespace color {
 
 // Brand accents, taken from assets/logo/mark.svg. Use these for fills,

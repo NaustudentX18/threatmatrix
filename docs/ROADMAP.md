@@ -5,6 +5,10 @@ what "done" means, and what is currently blocking it. This is the authoritative
 scope list; `docs/PLAN.md` holds the original design rationale. Execution sequence
 and acceptance criteria live in `docs/BUILD-PLAN.md` (staged 2026-12-15).
 
+> **Expanded daily-driver scope (2026-12-15):** `docs/GAP-ANALYSIS.md` catalogs
+> everything missing versus RaspyJack, Bruce CPZ, Bruce ESP32, Kali Cyberdeck and
+> the device's installed tooling, prioritized P0–P4 with a recommended build order.
+
 ## How to read this
 
 **Status**
@@ -58,10 +62,10 @@ the milestones above.
 
 | Item | Status | Effort | Notes |
 | --- | --- | --- | --- |
-| ProcessRunner + data-driven tool catalog | `todo` | M | Bruce CPZ pattern: fork+exec device binaries, stream output live; catalog is data (one entry per tool); capability-gated honest states; user scripts dir auto-discovered. |
-| Searchable / filterable menu | `todo` | S | Raspyjack pattern; keyboard-driven (no touch on CPZ); pairs with the catalog. |
-| Interactive terminal | `todo` | M | In-app shell; leading `sudo ` runs as root; clean child exit. |
-| Live Wi-Fi strength + battery status bar | `todo` | S | Extend the titlebar/navbar; sysfs/procfs telemetry, no polling leak. |
+| ProcessRunner + data-driven tool catalog | `done` | M | Bruce CPZ pattern: fork+exec device binaries, stream output live; catalog is data (one entry per tool); capability-gated honest states; user scripts dir auto-discovered. Device-verified 2026-12-15 (`iw dev`, user script discovery). |
+| Searchable / filterable menu | `done` | S | Raspyjack pattern; keyboard-driven (no touch on CPZ); pairs with the catalog. Device-verified 2026-12-15 (type-to-filter, ESC clear, focus/Enter). |
+| Interactive terminal | `done` | M | In-app shell; leading `sudo ` runs as root; clean child exit. Device-verified 2026-12-15 (`sudo id` → uid=0). |
+| Live Wi-Fi strength + battery status bar | `done` | S | Extend the titlebar/navbar; sysfs/procfs telemetry, no polling leak. Device-verified 2026-12-15 (Wi-Fi icon, battery %, clock). |
 
 ---
 
@@ -85,10 +89,11 @@ the milestones above.
 
 | Item | Status | Effort | Notes |
 | --- | --- | --- | --- |
-| `waterfall_widget` — `lv_canvas`, ring buffer, palette LUT, AGC | `todo` | L | A scrolling spectrogram is a pixel image; `lv_chart` cannot do it. |
-| `spectrum_widget` — panadapter trace on `lv_canvas` | `todo` | M | Window → magnitude → dB → palette; IIR averaging; manual/auto floor+ceiling. |
-| `rssi_chart` — `lv_chart`, circular update, capped points | `todo` | S | Decimate history; invalidate dirty regions only. |
-| On-device benchmark + 10-minute soak | `todo` | S | Software rendering on a 1 GHz A53 is the bottleneck: every visualisation must be O(visible pixels). |
+| `waterfall_widget` — `lv_canvas`, ring buffer, palette LUT, AGC | `done` | L | A scrolling spectrogram is a pixel image; `lv_chart` cannot do it. `src/view/widgets/waterfall_widget.*`; O(width×height) per row, no per-frame allocation. |
+| `spectrum_widget` — panadapter trace on `lv_canvas` | `done` | M | Window → magnitude → dB → palette; IIR averaging; manual/auto floor+ceiling. `src/view/widgets/spectrum_widget.*` + `src/model/spectrum_pipeline.*`. |
+| `rssi_chart` — `lv_chart`, circular update, capped points | `done` | S | Decimate history; invalidate dirty regions only. `src/view/widgets/rssi_chart.*` (64-point circular series, per-point invalidate). |
+| Feeds + Matrix screen wiring | `done` | M | `FeedSource` + `SyntheticFeed` + `parse_iw_link`/`IwLinkFeed` (`src/model/feed_source.*`); `MatrixScreen` (live RSSI from `iw link`, synthetic RF spectrum/waterfall labelled SYNTHETIC RF). Device-verified 2026-12-15. |
+| On-device benchmark + 10-minute soak | `done` | S | Software rendering on a 1 GHz A53 is the bottleneck: every visualisation must be O(visible pixels). 2026-12-15: RSS flat 10.9–11.1 MB over 10 min; 3.3% of one core at ~6.7 fps (after fixing the shell's 100% `lv_delay_ms` busy-spin). |
 
 ## Epic 2 — Wi-Fi (Tier A, M3/M4)
 
@@ -98,10 +103,10 @@ confirmation. Both are `blocked` on M0.
 
 | Module | Fidelity | Status | Effort | Gate | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| WiFi Scanner | v4.1.6 | `blocked` | M | monitor mode | Lists APs with SSID/BSSID/channel/RSSI/encryption; live update; select → detail. |
-| Packet Monitor | v4.1.6 | `blocked` | M | monitor mode | Per-channel packet/frame counters with a live rate view. |
+| WiFi Scanner | v4.1.6 | `done` | M | monitor mode | Lists APs with SSID/BSSID/channel/RSSI/encryption; select → detail; CSV/JSONL loot. Device-verified 2026-12-15 (`WifiScanScreen`). |
+| Packet Monitor | v4.1.6 | `wip` | M | monitor mode | Monitor workspace (`WifiMonitorScreen`) parses airodump-ng CSV/pcap into live AP+client table with packet counts; per-channel frame-rate counters still to build. |
 | Probe Sniffer | v4.1.6 | `blocked` | M | monitor mode | Captures probe requests, groups by source MAC, shows requested SSIDs. |
-| Station Scanner | v4.1.6 | `blocked` | M | monitor mode | Associates stations with APs; shows unassociated stations. |
+| Station Scanner | v4.1.6 | `wip` | M | monitor mode | Monitor workspace lists clients (MAC, power, packets, probe) from airodump CSV; AP association grouping still to add. |
 | Beacon Spammer | v4.1.6 | `blocked` | M | injection | Generates beacons from a configured list; stops cleanly; honest "no injection" state otherwise. |
 | WiFi Deauther | v4.1.6 | `blocked` | M | injection | Targeted and broadcast deauth with a visible reason code; requires confirmation. |
 | Auth Flood | v4.1.6 | `blocked` | M | injection | Auth-frame flood with rate control and a stop path. |
@@ -114,7 +119,7 @@ authorized-use confirmation.
 
 | Module | Fidelity | Status | Effort | Gate | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| BLE Scanner (GATT recon) | v4.1.6 (as part of BLE flows) | `blocked` | M | BlueZ | Lists devices with address, name, RSSI, advertised services; GATT enumerate on select. |
+| BLE Scanner (GATT recon) | v4.1.6 (as part of BLE flows) | `wip` | M | BlueZ | `BleScanScreen` lists devices (address/type/RSSI/name) via btmgmt and saves CSV/JSONL; advert service decode + GATT enumerate still to add. Device-verified 2026-12-15. |
 | BLE Beacon | v4.1.6 | `blocked` | M | BLE advertising | Emits configurable advertisement sets; stops cleanly. |
 | BLE Spoofer | v4.1.6 | `blocked` | M | BLE advertising | Clones a selected device's advertisement; labelled as spoofed on screen. |
 | BLE Predator | reconstructed | `blocked` | L | BLE + GATT | Device-class tracking flow reconstructed from README/strings; provisional until compared with hardware. |
@@ -136,11 +141,11 @@ authorized-use confirmation.
 | Jam Detect: SubGHz Sentinel | v4.1.6 | `blocked` | M | CC1101 (Tier B) | Honest "module required" until CC1101 is attached. |
 | Jam Detect: 2.4GHz Watchdog | v4.1.6 | `blocked` | M | NRF24 (Tier B) | Honest "module required" until NRF24 is attached. |
 | Jam Detect: Full Spectrum | v4.1.6 | `blocked` | L | all three | Aggregates the three detectors; degrades to whichever are present. |
-| SIGINT: EAPOL Capture | v4.1.6 | `blocked` | M | monitor mode | Captures EAPOL handshakes to loot; passive. |
+| SIGINT: EAPOL Capture | v4.1.6 | `wip` | M | monitor mode | Monitor workspace saves pcap + CSV captures to loot; EAPOL quality check and hashcat conversion still to add. |
 | SIGINT: Karma Attack | v4.1.6 | `blocked` | L | AP mode + injection | Rogue AP responding to probes; active, confirmation-gated. |
 | SIGINT: Wardriving | v4.1.6 | `blocked` | M | monitor mode + GPS optional | Streams GPS-tagged AP observations to CSV; works without GPS, tagged as untagged. |
 | SIGINT: IoT Recon | v4.1.6 | `blocked` | M | monitor mode | Identifies IoT-class devices from observed traffic patterns. |
-| SIGINT: Loot | v4.1.6 | `todo` | M | filesystem | Browse, export and delete captures; shows sizes; never loads a whole capture into RAM. |
+| SIGINT: Loot | v4.1.6 | `wip` | M | filesystem | `LootScreen` lists files/sizes with capped preview; export/delete still to add. |
 | SIGINT: Flockjaw | reconstructed | `blocked` | L | monitor mode | Provisional fidelity. |
 
 ## Epic 5 — External radio hardware (Tier B, M5)
@@ -155,13 +160,13 @@ detection plus the upstream-style "NO MODULE DETECTED" screen. Attachment path
 | Sub-GHz (CC1101) | Replay Attack, Brute Force, Spectrum Analyzer, Saved Profile, Tesla Charge, `.sub` Read | `blocked` | L | CC1101 over SPI or USB-SPI |
 | RFID / NFC | Card Scanner, Card Reader, Card Clone, Key Brute Force, Card Emulate, NTAG Tools | `blocked` | L | PN532 / Chameleon Ultra / ST25R3916 |
 | GPS | Position feed for wardriving | `blocked` | M | USB or UART GPS |
-| IR | Transmit/receive | `blocked` | M | GPIO bit-bang or USB IR |
+| IR | Transmit/receive | `wip` | M | `/dev/lirc0` TX + `/dev/lirc1` RX overlays loaded; catalog IR features + receive tool added; decode/send/TV-B-Gone still to add. |
 
 ## Epic 6 — OS-level tools (Tier C, M6)
 
 | Module | Fidelity | Status | Effort | Notes |
 | --- | --- | --- | --- | --- |
-| Serial Monitor | v4.1.6 | `todo` | M | UART passthrough on the device's exposed serial path. |
+| Serial Monitor | v4.1.6 | `done` | M | Catalog tools: ttyS0 @9600/115200 raw monitor (device-verified hardware path). |
 | Update Firmware | v4.1.6 | `todo` | M | Maps to `.deb`/APPLaunch update, not ESP OTA. Must not brick: stage, verify, then swap. |
 | Radio Test | v4.1.6 | `todo` | S | Hardware self-check that feeds the gating layer. |
 | Touch Calibrate | v4.1.6 | `blocked` | S | Only if M0 finds a touch controller; otherwise the entry is omitted, not faked. |

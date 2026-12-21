@@ -11,6 +11,7 @@
 #include "linux_input.h"
 #include "module_registry.h"
 #include "module_screen.h"
+#include "pin_lock_screen.h"
 #include "root_screen.h"
 
 #include <utility>
@@ -84,6 +85,12 @@ void ScreenManager::push_shell_entry(std::size_t entry_index) {
 
     auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = entries[entry_index].factory(*context);
+    push(std::move(screen), std::move(context));
+}
+
+void ScreenManager::push_pin_lock() {
+    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto screen = std::make_unique<screen::PinLockScreen>(*context);
     push(std::move(screen), std::move(context));
 }
 
