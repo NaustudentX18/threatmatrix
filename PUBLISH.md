@@ -68,8 +68,9 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Submission Result
 
-- Status: `submitted — pull request open, awaiting CI/review`
+- Status: `submitted — validate CI passed, awaiting maintainer review`
 - Submitted at: 2026-12-21T22:30:52Z (UTC)
+- CI validation: `validate` check passed (17s) at 2026-12-21T22:31Z; PR mergeable.
 - Portal message: "You don't have write access to CardputerZero/packages. Forking to your account... done. Uploading .deb to NaustudentX18/packages release 'czdev-buffer'... done. Creating pull request... done."
 - Actions URL: https://github.com/CardputerZero/packages/actions/runs/50801099431
 - Tracking or pull-request URL: https://github.com/CardputerZero/packages/pull/1852
