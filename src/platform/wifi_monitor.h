@@ -35,6 +35,10 @@ std::string channel_hop_script(const std::string& iface);
 // Restore the base interface to managed mode and remove any monitor VIF.
 void cleanup_monitor(const std::string& iface, const std::string& monitor_iface);
 
+// Tune a monitor interface to one channel (root, validated interface name and
+// channel range). Returns false when the iw command fails or inputs are invalid.
+bool set_interface_channel(const std::string& iface, int channel);
+
 // Host-only attack window support. On a machine whose only radio is the
 // uplink (the desktop host), active attacks must temporarily drop the uplink
 // into monitor mode and bring it back afterwards. These helpers do exactly

@@ -30,6 +30,8 @@ class SpectrumWidget : public BaseWidgets {
   private:
     void paint();
     void clear();
+    void rebuild_palette();
+    static void accent_observer_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     int32_t width_;
     int32_t height_;

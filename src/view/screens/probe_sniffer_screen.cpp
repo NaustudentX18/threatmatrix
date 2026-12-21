@@ -7,17 +7,20 @@
 #include "probe_sniffer_screen.h"
 
 #include "asset_manager.h"
+#include "bar_chart.h"
 #include "bindings.h"
 #include "capabilities.h"
 #include "focus_list.h"
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 #include "wifi_monitor.h"
 #include "wifi_packet.h"
 
 #include <algorithm>
 #include <sstream>
+#include <vector>
 
 namespace screen {
 namespace {
@@ -107,10 +110,14 @@ void ProbeSnifferScreen::build_module(lv_obj_t* module_area) {
     lv_obj_set_style_text_font(status_label_, face, 0);
     reactive::bind_theme(status_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
+    chart_ = std::make_unique<view::widgets::BarChartWidget>(module_area, 312, 20);
+    chart_->build();
+    lv_obj_set_pos(chart_->root(), 4, 16);
+
     list_ = std::make_unique<view::widgets::FocusList>(module_area, view_model(), assets(), group());
     list_->build();
-    lv_obj_set_height(list_->root(), 92);
-    lv_obj_align(list_->root(), LV_ALIGN_TOP_MID, 0, 16);
+    lv_obj_set_height(list_->root(), 68);
+    lv_obj_align(list_->root(), LV_ALIGN_TOP_MID, 0, 38);
 }
 
 void ProbeSnifferScreen::on_output_trampoline(void* owner, const std::string& text, bool exited) {
@@ -183,7 +190,9 @@ void ProbeSnifferScreen::consume_lines(bool flush) {
         const int32_t rssi = packet.rssi;
         auto it = std::find_if(clients_.begin(), clients_.end(), [&](const Client& c) { return c.mac == mac; });
         if (it == clients_.end()) {
-            clients_.push_back(Client{mac, ssid, rssi, 1});
+            if (clients_.size() < 256) {
+                clients_.push_back(Client{mac, ssid, rssi, 1});
+            }
         }
         else {
             if (!ssid.empty()) {
@@ -223,13 +232,20 @@ void ProbeSnifferScreen::refresh_list() {
         std::sort(clients_.begin(), clients_.end(), [](const Client& a, const Client& b) {
             return a.count > b.count;
         });
+        if (chart_) {
+            std::vector<float> bars;
+            for (std::size_t i = 0; i < clients_.size() && i < 12; ++i) {
+                bars.push_back(static_cast<float>(clients_[i].count));
+            }
+            chart_->set_values(bars);
+        }
         const int32_t previous = list_->selected();
         list_->clear();
         for (const auto& client : clients_) {
             const std::string title = client.mac + " " + (client.ssid.empty() ? "*" : client.ssid);
             std::ostringstream value;
             value << client.count << " probes " << client.rssi << "dBm";
-            list_->add_row(title, value.str());
+            list_->add_row(title, value.str(), true, view::ICON_RADAR);
         }
         if (clients_.empty()) {
             list_->add_row("Waiting for probe requests...", "");

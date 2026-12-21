@@ -25,6 +25,15 @@ namespace view::widgets {
 // module list and settings list in the shell is one of these.
 class FocusList : public BaseWidgets {
 public:
+    enum class RowTone {
+        Default,
+        Accent,
+        Success,
+        Warning,
+        Error,
+        Muted,
+    };
+
     // `group` is the focus group the rows are registered in; pass the owning
     // screen's group so keys cannot reach another screen's rows. Falls back
     // to the default group when null.
@@ -40,9 +49,12 @@ public:
     // codepoint string (see ui_const.h); empty renders no icon.
     int32_t add_row(const std::string& title, const std::string& value = "", bool enabled = true,
                     const char* glyph = "");
+    // Visual section heading; not focusable and does not count as a row.
+    void add_header(const std::string& title);
     void clear();
     void set_row_value(int32_t index, const std::string& value);
     void set_row_title(int32_t index, const std::string& title);
+    void set_row_value_tone(int32_t index, RowTone tone);
 
     int32_t row_count() const;
     int32_t selected() const;
@@ -62,6 +74,7 @@ private:
         lv_obj_t* title{nullptr};
         lv_obj_t* value{nullptr};
         bool enabled{true};
+        RowTone tone{RowTone::Default};
     };
 
     int32_t index_of(const lv_obj_t* object) const;

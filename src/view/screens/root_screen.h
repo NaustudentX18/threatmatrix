@@ -10,7 +10,9 @@
 #include "focus_list.h"
 #include "shell_context.h"
 
+#include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace screen {
 
@@ -24,10 +26,15 @@ protected:
     void build_content(lv_obj_t* content) override;
     void on_resume() override;
 
-private:
+ private:
+    struct Action {
+        bool shell{false};
+        std::size_t index{0};
+    };
+
     ShellContext& context_;
     std::unique_ptr<view::widgets::FocusList> list_;
-    std::size_t category_count_{0};
+    std::vector<Action> actions_;
 };
 
 } // namespace screen

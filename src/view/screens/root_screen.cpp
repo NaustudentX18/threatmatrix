@@ -28,27 +28,42 @@ void RootScreen::build_content(lv_obj_t* content) {
 
     list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
+    actions_.clear();
 
     const auto& categories = model::module_catalog();
-    category_count_ = categories.size();
-    for (const auto& category : categories) {
+    bool tools_header = false;
+    for (std::size_t i = 0; i < categories.size(); ++i) {
+        const auto& category = categories[i];
+        if (i == 0) {
+            list_->add_header("RADIOS & RECON");
+        }
+        else if (!tools_header && category.id == "hardware") {
+            list_->add_header("TOOLS & HARDWARE");
+            tools_header = true;
+        }
         const std::string count =
-            std::to_string(category.modules.size()) + (category.modules.size() == 1 ? " module" : " modules");
-        list_->add_row(category.title, count);
+            std::to_string(category.modules.size()) + (category.modules.size() == 1 ? " tool" : " tools");
+        list_->add_row(category.title, count, true, category.glyph);
+        actions_.push_back(Action{false, i});
     }
 
+    list_->add_header("SYSTEM");
     const auto& entries = model::shell_entries();
-    for (const auto& entry : entries) {
-        list_->add_row(entry.title);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        list_->add_row(entries[i].title, "", true, entries[i].glyph);
+        actions_.push_back(Action{true, i});
     }
 
     list_->set_on_activate([this](int32_t index) {
-        const auto row = static_cast<std::size_t>(index);
-        if (row < category_count_) {
-            context_.navigator.push_category(row);
+        if (index < 0 || static_cast<std::size_t>(index) >= actions_.size()) {
+            return;
+        }
+        const Action& action = actions_[static_cast<std::size_t>(index)];
+        if (action.shell) {
+            context_.navigator.push_shell_entry(action.index);
         }
         else {
-            context_.navigator.push_shell_entry(row - category_count_);
+            context_.navigator.push_category(action.index);
         }
     });
     list_->focus_selected();

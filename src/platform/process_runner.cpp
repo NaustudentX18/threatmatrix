@@ -10,7 +10,9 @@
 
 #include <array>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 #include <signal.h>
 #include <sys/wait.h>
@@ -20,7 +22,9 @@ namespace platform {
 namespace {
 
 constexpr std::size_t kReadChunkSize = 512;
+constexpr std::size_t kMaxPendingText = 256 * 1024;
 constexpr uint32_t kPollPeriodMs = 50;
+constexpr uint32_t kStopGraceMs = 300;
 
 } // namespace
 
@@ -150,12 +154,24 @@ bool ProcessRunner::start(const std::vector<std::string>& argv, UpdateCallback o
 }
 
 void ProcessRunner::stop() {
-    // SIGTERM only, to the child's process group. join_reader() blocks until
-    // the child's pipe closes, so a tool that ignores SIGTERM would hang the
-    // UI here; every catalog tool and shell respects it. Escalate to SIGKILL
-    // only if that ever stops holding.
-    if (running_ && child_pid_ > 0) {
-        kill(-child_pid_.load(), SIGTERM);
+    // SIGTERM the child's process group first, then escalate to SIGKILL after
+    // a short grace period so a tool that ignores SIGTERM cannot freeze the
+    // UI thread inside join_reader().
+    if (running_) {
+        const pid_t pid = child_pid_.load();
+        if (pid > 0) {
+            kill(-pid, SIGTERM);
+        }
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kStopGraceMs);
+        while (running_ && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (running_) {
+            const pid_t stubborn = child_pid_.load();
+            if (stubborn > 0) {
+                kill(-stubborn, SIGKILL);
+            }
+        }
     }
 
     join_reader();
@@ -190,7 +206,13 @@ void ProcessRunner::reader_thread_main() {
     ssize_t bytes_read;
     while ((bytes_read = read(read_fd_, buffer.data(), buffer.size())) > 0) {
         std::lock_guard<std::mutex> lock(mutex_);
+        // A chatty tool must not grow the pending buffer without bound while
+        // the LVGL poll timer is busy. Keep the newest tail; the UI screens
+        // only display the tail of a log anyway.
         pending_text_.append(buffer.data(), static_cast<std::size_t>(bytes_read));
+        if (pending_text_.size() > kMaxPendingText) {
+            pending_text_.erase(0, pending_text_.size() - kMaxPendingText);
+        }
     }
 
     close(read_fd_);

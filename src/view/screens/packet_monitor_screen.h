@@ -11,7 +11,12 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
+
+namespace view::widgets {
+class BarChartWidget;
+}
 
 namespace screen {
 
@@ -53,7 +58,9 @@ class PacketMonitorScreen : public ModuleScreen {
     uint64_t data_frames_{0};
     std::map<int32_t, uint64_t> channel_frames_;
     lv_obj_t* text_label_{nullptr};
+    lv_obj_t* summary_label_{nullptr};
     lv_obj_t* status_label_{nullptr};
+    std::unique_ptr<view::widgets::BarChartWidget> chart_;
 };
 
 std::unique_ptr<ModuleScreen> create_packet_monitor_screen(ModuleContext& context);

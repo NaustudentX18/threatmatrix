@@ -14,6 +14,7 @@
 #include <vector>
 
 namespace view::widgets {
+class BarChartWidget;
 class FocusList;
 }
 
@@ -63,6 +64,7 @@ class WifiGuardianScreen : public ModuleScreen {
     int32_t total_disassoc_{0};
     std::vector<AlertSource> alerts_;
     std::unique_ptr<view::widgets::FocusList> list_;
+    std::unique_ptr<view::widgets::BarChartWidget> chart_;
     lv_obj_t* status_label_{nullptr};
 };
 

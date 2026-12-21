@@ -46,6 +46,10 @@ enum class AccentTheme : uint8_t {
     Orange,
     Teal,
     Blue,
+    Violet,
+    Emerald,
+    Amber,
+    Cyan,
 };
 
 const char* accent_theme_id(AccentTheme theme);

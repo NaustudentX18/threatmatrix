@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "theme.h"
+
 #include "dsp.h"
 
 #include <cstdint>
@@ -33,16 +35,28 @@ inline model::RgbColor blend(model::RgbColor from, model::RgbColor to, float t) 
     return model::RgbColor{mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b)};
 }
 
-// Brand intensity ramp for plots: dark purple base -> blue -> teal -> orange
-// -> pink -> near-white. Low values sit on the plot background.
+inline model::RgbColor accent_rgb() {
+    const lv_color_t accent = view::reactive::theme_accent();
+    return model::RgbColor{accent.red, accent.green, accent.blue};
+}
+
+// Instrument-panel intensity ramp derived from the selected accent theme:
+// plot background -> deep accent -> accent -> warm highlight -> near-white.
+// Low values sit on the plot background.
 inline model::PaletteLut intensity_palette() {
+    const model::RgbColor accent = accent_rgb();
+    const model::RgbColor bg{0x0d, 0x01, 0x26};
+    const model::RgbColor deep = blend(bg, accent, 0.35f);
+    const model::RgbColor mid = blend(bg, accent, 0.72f);
+    const model::RgbColor warm = blend(accent, model::RgbColor{0xf2, 0x82, 0x5a}, 0.45f);
+    const model::RgbColor bright = blend(accent, model::RgbColor{0xf4, 0xee, 0xff}, 0.55f);
     return model::PaletteLut({
-        model::RgbColor{0x13, 0x01, 0x33},
-        model::RgbColor{0x2a, 0x1a, 0x5e},
-        model::RgbColor{0x3c, 0x79, 0xb8},
-        model::RgbColor{0x5a, 0xbb, 0xa7},
-        model::RgbColor{0xf2, 0x82, 0x5a},
-        model::RgbColor{0xe7, 0x46, 0x70},
+        bg,
+        deep,
+        mid,
+        accent,
+        warm,
+        bright,
         model::RgbColor{0xf4, 0xee, 0xff},
     });
 }

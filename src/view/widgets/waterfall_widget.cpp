@@ -7,6 +7,7 @@
 #include "waterfall_widget.h"
 
 #include "plot_util.h"
+#include "theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,9 +27,24 @@ WaterfallWidget::WaterfallWidget(lv_obj_t* parent, int32_t width, int32_t height
       columns_(static_cast<std::size_t>(width_)),
       palette_lut_(kPaletteSize),
       row_scratch_(static_cast<std::size_t>(width_)) {
+    rebuild_palette_lut();
+}
+
+void WaterfallWidget::rebuild_palette_lut() {
     const model::PaletteLut palette = plot::intensity_palette();
     for (std::size_t i = 0; i < kPaletteSize; ++i) {
         palette_lut_[i] = plot::rgb565(palette.color_at(static_cast<float>(i) / static_cast<float>(kPaletteSize - 1)));
+    }
+}
+
+void WaterfallWidget::accent_observer_cb(lv_observer_t* observer, lv_subject_t*) {
+    auto* self = static_cast<WaterfallWidget*>(lv_observer_get_user_data(observer));
+    if (!self) {
+        return;
+    }
+    self->rebuild_palette_lut();
+    if (self->core_obj_ && self->canvas_) {
+        self->paint();
     }
 }
 
@@ -42,6 +58,11 @@ void WaterfallWidget::build() {
     lv_obj_set_size(canvas_, width_, height_);
     lv_obj_clear_flag(canvas_, LV_OBJ_FLAG_SCROLLABLE);
     lv_canvas_set_buffer(canvas_, buffer_.data(), width_, height_, LV_COLOR_FORMAT_RGB565);
+    lv_obj_set_style_radius(canvas_, 6, 0);
+    lv_obj_set_style_border_width(canvas_, 1, 0);
+    lv_obj_set_style_border_color(canvas_, lv_color_hex(0x2a1650), 0);
+    rebuild_palette_lut();
+    lv_subject_add_observer_obj(view::reactive::theme_accent_subject(), &WaterfallWidget::accent_observer_cb, canvas_, this);
     clear();
 }
 

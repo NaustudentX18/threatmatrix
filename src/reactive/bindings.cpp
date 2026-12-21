@@ -70,7 +70,7 @@ void theme_observer(lv_observer_t* observer, lv_subject_t* subject) {
             lv_obj_set_style_text_color(obj, colors.text, 0);
             break;
         case ThemeRole::Button:
-            lv_obj_set_style_radius(obj, 4, 0);
+            lv_obj_set_style_radius(obj, 6, 0);
             lv_obj_set_style_border_width(obj, 1, 0);
             lv_obj_set_style_border_color(obj, colors.border, 0);
             lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
@@ -78,6 +78,22 @@ void theme_observer(lv_observer_t* observer, lv_subject_t* subject) {
             lv_obj_set_style_text_color(obj, colors.text, 0);
             lv_obj_set_style_pad_hor(obj, 8, 0);
             lv_obj_set_style_pad_ver(obj, 3, 0);
+            break;
+        case ThemeRole::Card:
+            lv_obj_set_style_radius(obj, 8, 0);
+            lv_obj_set_style_border_width(obj, 1, 0);
+            lv_obj_set_style_border_color(obj, colors.border, 0);
+            lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(obj, colors.button, 0);
+            lv_obj_set_style_text_color(obj, colors.text, 0);
+            break;
+        case ThemeRole::KeyChip:
+            lv_obj_set_style_radius(obj, 4, 0);
+            lv_obj_set_style_border_width(obj, 1, 0);
+            lv_obj_set_style_border_color(obj, colors.border, 0);
+            lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(obj, colors.button, 0);
+            lv_obj_set_style_text_color(obj, colors.text, 0);
             break;
         case ThemeRole::Text:
             lv_obj_set_style_text_color(obj, colors.text, 0);
@@ -137,6 +153,22 @@ void bind_theme_accent_text(lv_obj_t* obj, lv_subject_t* accent) {
         return;
     }
     lv_subject_add_observer_obj(accent, accent_text_observer, obj, nullptr);
+}
+
+void accent_bg_observer(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = lv_observer_get_target_obj(observer);
+    if (!obj) {
+        return;
+    }
+    lv_obj_set_style_bg_color(obj, lv_subject_get_color(subject), 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+}
+
+void bind_theme_accent_bg(lv_obj_t* obj, lv_subject_t* accent) {
+    if (!obj || !accent) {
+        return;
+    }
+    lv_subject_add_observer_obj(accent, accent_bg_observer, obj, nullptr);
 }
 
 void bind_bool_text(lv_obj_t* label,

@@ -13,6 +13,7 @@
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 #include "wifi_monitor.h"
 
 #include <sstream>
@@ -30,15 +31,12 @@ void WpsAttackScreen::start_module() {
         set_state(State::Unavailable, "`reaver`/`iw` not installed (packages: reaver, iw).");
         return;
     }
-    // WPS PIN attack needs the radio on the target's channel in monitor mode.
+    // WPS PIN attack needs the dedicated radio in monitor mode on the
+    // target's channel; never switch the uplink.
     interface_ = platform::pick_monitor_interface();
     if (interface_.empty()) {
-        // Hosts with a single radio may still attack WPS: temporarily drop
-        // the uplink into monitor mode and restore it afterwards.
-        interface_ = platform::default_route_interface();
-    }
-    if (interface_.empty()) {
-        set_state(State::Unavailable, "No wireless interface found.");
+        set_state(State::Unavailable,
+                  "No dedicated Wi-Fi radio for monitor mode (wlan0 is the uplink and is never switched).");
         return;
     }
     stopped_ = false;
@@ -64,7 +62,7 @@ void WpsAttackScreen::stop_module() {
     }
     stopped_ = true;
     runner_.stop();
-    if (!monitor_iface_.empty()) {
+    if (!monitor_iface_.empty() || !interface_.empty()) {
         platform::cleanup_monitor(interface_, monitor_iface_);
         monitor_iface_.clear();
     }
@@ -133,6 +131,10 @@ void WpsAttackScreen::on_output(const std::string& text, bool exited) {
         }
         if (exited) {
             phase_ = Phase::Done;
+            if (!monitor_iface_.empty()) {
+                platform::cleanup_monitor(interface_, monitor_iface_);
+                monitor_iface_.clear();
+            }
             const model::WpsResult result = model::parse_reaver_output(output_);
             const std::string path = platform::new_loot_path("wifi", "wps_attack", ".txt");
             platform::write_loot_text(path, output_);
@@ -186,7 +188,7 @@ void WpsAttackScreen::show_targets() {
             std::ostringstream row;
             row << target.ssid << "  " << target.bssid << "  ch" << target.channel << "  "
                 << target.signal_dbm << " dBm";
-            list_->add_row(target.ssid.empty() ? target.bssid : target.ssid, row.str());
+            list_->add_row(target.ssid.empty() ? target.bssid : target.ssid, row.str(), true, view::ICON_KEY);
         }
         list_->focus_selected();
     }
@@ -195,6 +197,19 @@ void WpsAttackScreen::show_targets() {
 void WpsAttackScreen::start_reaver(const model::WpsTarget& target) {
     stopped_ = false;
     output_.clear();
+    monitor_iface_ = platform::attack_monitor_start(interface_);
+    if (monitor_iface_.empty() || !platform::is_valid_interface_name(monitor_iface_)) {
+        platform::cleanup_monitor(interface_, monitor_iface_);
+        monitor_iface_.clear();
+        set_state(State::Failed, "Could not create monitor interface on " + interface_ + ".");
+        return;
+    }
+    if (target.channel > 0 && !platform::set_interface_channel(monitor_iface_, target.channel)) {
+        set_state(State::Failed, "Could not tune " + monitor_iface_ + " to channel " + std::to_string(target.channel) + ".");
+        platform::cleanup_monitor(interface_, monitor_iface_);
+        monitor_iface_.clear();
+        return;
+    }
     phase_ = Phase::Attack;
     set_state(State::Running, "");
     if (status_label_) {
@@ -204,10 +219,20 @@ void WpsAttackScreen::start_reaver(const model::WpsTarget& target) {
         lv_obj_add_flag(result_label_, LV_OBJ_FLAG_HIDDEN);
     }
     // -N: no associated clients needed; -T 5/-d 2: aggressive timing.
-    const std::vector<std::string> argv = {"reaver", "-i", interface_, "-b", target.bssid, "-vv", "-N", "-T",
-                                           "5", "-d", "2", "-e", target.ssid};
+    // Reaver runs on the monitor VIF, already tuned to the target channel.
+    std::vector<std::string> argv = {"reaver", "-i", monitor_iface_, "-b", target.bssid, "-vv", "-N", "-T",
+                                     "5", "-d", "2"};
+    if (target.channel > 0) {
+        argv.push_back("-c");
+        argv.push_back(std::to_string(target.channel));
+    }
+    if (!target.ssid.empty()) {
+        argv.push_back("-e");
+        argv.push_back(target.ssid);
+    }
     if (!runner_.start(argv, &WpsAttackScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start reaver.");
+        return;
     }
 }
 

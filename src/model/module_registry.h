@@ -51,6 +51,7 @@ struct CategoryDescriptor {
     std::string id;
     std::string title;
     std::vector<ModuleDescriptor> modules;
+    const char* glyph{""};
 };
 
 // A shell-level destination that is not a module (Settings, About, ...).
@@ -61,6 +62,7 @@ struct ShellEntry {
 
     using Factory = std::unique_ptr<screen::BaseScreen> (*)(screen::ShellContext&);
     Factory factory{nullptr};
+    const char* glyph{""};
 };
 
 // Only implemented modules appear here. A roadmap item without code is not

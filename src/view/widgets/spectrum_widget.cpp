@@ -7,6 +7,7 @@
 #include "spectrum_widget.h"
 
 #include "plot_util.h"
+#include "theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -36,7 +37,27 @@ void SpectrumWidget::build() {
                          width_,
                          height_,
                          LV_COLOR_FORMAT_RGB565);
+    lv_obj_set_style_radius(canvas_, 6, 0);
+    lv_obj_set_style_border_width(canvas_, 1, 0);
+    lv_obj_set_style_border_color(canvas_, lv_color_hex(0x2a1650), 0);
+    rebuild_palette();
+    lv_subject_add_observer_obj(view::reactive::theme_accent_subject(), &SpectrumWidget::accent_observer_cb, canvas_, this);
     clear();
+}
+
+void SpectrumWidget::rebuild_palette() {
+    palette_ = plot::intensity_palette();
+}
+
+void SpectrumWidget::accent_observer_cb(lv_observer_t* observer, lv_subject_t*) {
+    auto* self = static_cast<SpectrumWidget*>(lv_observer_get_user_data(observer));
+    if (!self) {
+        return;
+    }
+    self->rebuild_palette();
+    if (self->core_obj_) {
+        self->paint();
+    }
 }
 
 void SpectrumWidget::clear() {
@@ -86,22 +107,25 @@ void SpectrumWidget::paint() {
             0,
             height_ - 1);
         const model::RgbColor fill_color =
-            plot::blend(plot::kPlotBackground, palette_.color_at(0.15f + 0.55f * value), 0.75f);
+            plot::blend(plot::kPlotBackground, palette_.color_at(0.15f + 0.55f * value), 0.72f);
         const uint16_t fill = plot::rgb565(fill_color);
         const model::RgbColor line_color = palette_.color_at(0.45f + 0.55f * value);
         const uint16_t line = plot::rgb565(line_color);
-        const uint16_t bright = plot::rgb565(model::RgbColor{0xf4, 0xee, 0xff});
+        const uint16_t glow = plot::rgb565(plot::blend(line_color, model::RgbColor{0xf4, 0xee, 0xff}, 0.55f));
 
         for (int32_t y = 0; y < height_; ++y) {
             uint16_t color = bg;
             if (y >= y_top) {
-                color = fill;
+                // Slight vertical falloff below the trace gives the filled area
+                // depth without extra per-pixel palette lookups.
+                const float depth = static_cast<float>(y - y_top) / static_cast<float>(std::max(height_ - 1, 1));
+                color = plot::rgb565(plot::blend(fill_color, plot::kPlotBackground, depth * 0.45f));
             }
             if (y == y_top) {
                 color = line;
             }
             else if (y == y_top + 1) {
-                color = bright;
+                color = glow;
             }
             if (y < y_top && grid_step > 0 && (y % grid_step == grid_step - 1)) {
                 color = grid;

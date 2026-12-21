@@ -11,6 +11,7 @@
 #include "wifi_packet.h"
 #include "wifi_monitor.h"
 #include "wifi_scan.h"
+#include "wps_attack.h"
 
 #include <string>
 #include <vector>
@@ -333,4 +334,20 @@ TEST(iw_phy_dual_band_channel_plan) {
     }
     CHECK(has_52);
     CHECK(platform::parse_iw_phy_channels("Wiphy phy0\nBand 1:\n\tFrequencies:\n").empty());
+}
+
+TEST(wps_reaver_pin_and_psk_parse_from_separate_lines) {
+    const std::string output =
+        "[+] WPS transaction succeeded!\n"
+        "[+] WPS PIN: '12345670'\n"
+        "[+] WPS PSK: 'hunter2pass'\n";
+    const model::WpsResult result = model::parse_reaver_output(output);
+    CHECK(result.pin_found);
+    CHECK_EQ(result.pin, std::string("12345670"));
+    CHECK_EQ(result.psk, std::string("hunter2pass"));
+
+    const model::WpsResult failed = model::parse_reaver_output("[FAILED] WPS transaction failed\n");
+    CHECK(!failed.pin_found);
+    CHECK(failed.pin.empty());
+    CHECK(failed.psk.empty());
 }

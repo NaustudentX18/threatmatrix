@@ -45,7 +45,9 @@ GpsFix parse_gpsd_output(const std::string& output) {
             double lat = 0.0;
             double lon = 0.0;
             double alt = 0.0;
-            if (extract_number(line, "mode", &mode) && mode >= 1.0 &&
+            // GPSD: mode 1 = no fix, 2 = 2D fix, 3 = 3D fix. Only mode >= 2
+            // is a usable position even if stale lat/lon fields are present.
+            if (extract_number(line, "mode", &mode) && mode >= 2.0 &&
                 extract_number(line, "lat", &lat) && extract_number(line, "lon", &lon)) {
                 fix.valid = true;
                 fix.lat = lat;
@@ -53,7 +55,7 @@ GpsFix parse_gpsd_output(const std::string& output) {
                 extract_number(line, "alt", &alt);
                 fix.alt = alt;
             }
-            else if (extract_number(line, "mode", &mode) && mode == 1.0) {
+            else if (extract_number(line, "mode", &mode) && mode < 2.0) {
                 fix.valid = false;
             }
         }

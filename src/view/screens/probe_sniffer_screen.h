@@ -14,6 +14,7 @@
 #include <vector>
 
 namespace view::widgets {
+class BarChartWidget;
 class FocusList;
 }
 
@@ -61,6 +62,7 @@ class ProbeSnifferScreen : public ModuleScreen {
     std::string signature_;
     std::vector<Client> clients_;
     std::unique_ptr<view::widgets::FocusList> list_;
+    std::unique_ptr<view::widgets::BarChartWidget> chart_;
     lv_obj_t* status_label_{nullptr};
 };
 

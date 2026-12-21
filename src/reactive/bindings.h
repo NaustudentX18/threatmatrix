@@ -26,6 +26,8 @@ enum class ThemeRole {
     Surface,
     Bar,
     Button,
+    Card,
+    KeyChip,
     Text,
 };
 
@@ -40,6 +42,7 @@ void bind_theme_focus_border(lv_obj_t* obj,
                              lv_subject_t* accent,
                              ThemeRole role);
 void bind_theme_accent_text(lv_obj_t* obj, lv_subject_t* accent);
+void bind_theme_accent_bg(lv_obj_t* obj, lv_subject_t* accent);
 
 void bind_bool_text(lv_obj_t* label,
                     lv_subject_t* bool_subject,

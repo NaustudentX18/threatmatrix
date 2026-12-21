@@ -77,6 +77,14 @@ const char* accent_theme_id(AccentTheme theme) {
         return "teal";
     case AccentTheme::Blue:
         return "blue";
+    case AccentTheme::Violet:
+        return "violet";
+    case AccentTheme::Emerald:
+        return "emerald";
+    case AccentTheme::Amber:
+        return "amber";
+    case AccentTheme::Cyan:
+        return "cyan";
     }
     return "pink";
 }
@@ -102,6 +110,22 @@ bool accent_theme_from_id(const char* id, AccentTheme& out) {
         out = AccentTheme::Blue;
         return true;
     }
+    if (value == "violet") {
+        out = AccentTheme::Violet;
+        return true;
+    }
+    if (value == "emerald") {
+        out = AccentTheme::Emerald;
+        return true;
+    }
+    if (value == "amber") {
+        out = AccentTheme::Amber;
+        return true;
+    }
+    if (value == "cyan") {
+        out = AccentTheme::Cyan;
+        return true;
+    }
     return false;
 }
 
@@ -115,6 +139,14 @@ lv_color_t accent_theme_color(AccentTheme theme) {
         return lv_color_hex(color::kAccentTeal);
     case AccentTheme::Blue:
         return lv_color_hex(color::kAccentBlue);
+    case AccentTheme::Violet:
+        return lv_color_hex(color::kAccentViolet);
+    case AccentTheme::Emerald:
+        return lv_color_hex(color::kAccentEmerald);
+    case AccentTheme::Amber:
+        return lv_color_hex(color::kAccentAmber);
+    case AccentTheme::Cyan:
+        return lv_color_hex(color::kAccentCyan);
     }
     return lv_color_hex(color::kAccentPink);
 }
@@ -129,24 +161,34 @@ const char* accent_theme_label(AccentTheme theme) {
         return "Teal";
     case AccentTheme::Blue:
         return "Blue";
+    case AccentTheme::Violet:
+        return "Violet";
+    case AccentTheme::Emerald:
+        return "Emerald";
+    case AccentTheme::Amber:
+        return "Amber";
+    case AccentTheme::Cyan:
+        return "Cyan";
     }
     return "Pink";
 }
 
 const AccentTheme* accent_themes() {
-    static const std::array<AccentTheme, 4> themes = {
-        AccentTheme::Pink, AccentTheme::Orange, AccentTheme::Teal, AccentTheme::Blue};
+    static const std::array<AccentTheme, 8> themes = {AccentTheme::Pink,    AccentTheme::Orange,
+                                                      AccentTheme::Teal,    AccentTheme::Blue,
+                                                      AccentTheme::Violet,  AccentTheme::Emerald,
+                                                      AccentTheme::Amber,   AccentTheme::Cyan};
     return themes.data();
 }
 
 std::size_t accent_theme_count() {
-    return 4;
+    return 8;
 }
 
 AccentTheme cycle_accent_theme(AccentTheme current, int direction) {
     const auto* themes = accent_themes();
-    std::size_t index = static_cast<std::size_t>(current) % 4;
-    const std::size_t size = 4;
+    const std::size_t size = accent_theme_count();
+    std::size_t index = static_cast<std::size_t>(current) % size;
     if (direction >= 0) {
         index = (index + 1) % size;
     }
@@ -184,20 +226,11 @@ lv_subject_t* theme_accent_subject() {
 } // namespace reactive
 
 lv_color_t accent_ramp(float t) {
-    const lv_color_t start = reactive::theme_accent();
-    static const std::array<lv_color_t, 3> tail = {
-        lv_color_hex(color::kAccentOrange),
-        lv_color_hex(color::kAccentTeal),
-        lv_color_hex(color::kAccentBlue),
-    };
-
+    const lv_color_t accent = reactive::theme_accent();
+    const lv_color_t warm = mix(accent, lv_color_hex(color::kAccentOrange), 0.35F);
+    const lv_color_t bright = mix(accent, lv_color_hex(0xf4eeff), 0.55F);
     const float clamped = std::clamp(t, 0.0F, 1.0F);
-    const float scaled = clamped * static_cast<float>(tail.size());
-    const auto index = static_cast<std::size_t>(scaled);
-    if (index >= tail.size()) {
-        return tail.back();
-    }
-    return mix(index == 0 ? start : tail[index - 1], tail[index], scaled - static_cast<float>(index));
+    return clamped < 0.5F ? mix(accent, warm, clamped * 2.0F) : mix(warm, bright, (clamped - 0.5F) * 2.0F);
 }
 
 } // namespace view

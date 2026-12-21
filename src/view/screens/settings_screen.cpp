@@ -11,7 +11,9 @@
 #include "device_status.h"
 #include "sha256.h"
 #include "settings_store.h"
+#include "theme.h"
 #include "toast.h"
+#include "ui_const.h"
 
 #include <algorithm>
 #include <string>
@@ -20,6 +22,14 @@ namespace screen {
 namespace {
 
 constexpr int32_t kBrightnessStepPercent = 10;
+
+view::AccentTheme to_view_theme(model::AccentThemeId id) {
+    return static_cast<view::AccentTheme>(static_cast<uint8_t>(id));
+}
+
+model::AccentThemeId to_model_theme(view::AccentTheme id) {
+    return static_cast<model::AccentThemeId>(static_cast<uint8_t>(id));
+}
 
 std::string timeout_label(int32_t seconds) {
     if (seconds <= 0) {
@@ -80,19 +90,23 @@ void SettingsScreen::build_content(lv_obj_t* content) {
 
     list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
-    list_->add_row("Colour mode");
-    list_->add_row("Accent theme");
-    list_->add_row("Brightness");
-    list_->add_row("Screen timeout");
-    list_->add_row("Rotation");
-    list_->add_row("PIN lock");
-    list_->add_row("Loot export");
+    list_->add_header("APPEARANCE");
+    list_->add_row("Colour mode", "", true, view::ICON_MOON);
+    list_->add_row("Accent theme", "", true, view::ICON_WAVE);
+    list_->add_row("Brightness", "", true, view::ICON_SUN);
+    list_->add_row("Screen timeout", "", true, view::ICON_ARROW_CLOCKWISE);
+    list_->add_row("Rotation", "", true, view::ICON_ARROW_CLOCKWISE);
+    list_->add_header("SECURITY");
+    list_->add_row("PIN lock", "", true, view::ICON_LOCK);
+    list_->add_header("DATA");
+    list_->add_row("Loot export", "", true, view::ICON_DOWNLOAD);
     // Device info is read-only (adjust() ignores these rows) but must stay
     // focusable: the list only scrolls when a row takes focus, so a disabled
     // row below the fold could never be brought into view on the panel.
-    list_->add_row("Wi-Fi");
-    list_->add_row("Ethernet");
-    list_->add_row("Battery");
+    list_->add_header("DEVICE");
+    list_->add_row("Wi-Fi", "", true, view::ICON_WIFI_HIGH);
+    list_->add_row("Ethernet", "", true, view::ICON_ETHERNET);
+    list_->add_row("Battery", "", true, view::ICON_BAT_FULL);
 
     list_->set_on_adjust([this](int32_t index, int direction) { adjust(index, direction); });
     list_->set_on_activate([this](int32_t index) { adjust(index, 1); });
@@ -120,21 +134,9 @@ void SettingsScreen::adjust(int32_t index, int direction) {
         });
         break;
     case kRowAccentTheme:
-        commit([](model::Settings& next) {
-            switch (next.accent_theme) {
-            case model::AccentThemeId::Pink:
-                next.accent_theme = model::AccentThemeId::Orange;
-                break;
-            case model::AccentThemeId::Orange:
-                next.accent_theme = model::AccentThemeId::Teal;
-                break;
-            case model::AccentThemeId::Teal:
-                next.accent_theme = model::AccentThemeId::Blue;
-                break;
-            case model::AccentThemeId::Blue:
-                next.accent_theme = model::AccentThemeId::Pink;
-                break;
-            }
+        commit([direction](model::Settings& next) {
+            next.accent_theme =
+                to_model_theme(view::cycle_accent_theme(to_view_theme(next.accent_theme), direction));
         });
         break;
 
@@ -184,14 +186,7 @@ void SettingsScreen::refresh() {
 
     const auto& settings = context_.settings.settings();
     list_->set_row_value(kRowColorMode, settings.dark_mode() ? "Dark" : "Light");
-    list_->set_row_value(kRowAccentTheme,
-                         settings.accent_theme == model::AccentThemeId::Orange
-                             ? "Orange"
-                             : settings.accent_theme == model::AccentThemeId::Teal
-                                   ? "Teal"
-                                   : settings.accent_theme == model::AccentThemeId::Blue
-                                         ? "Blue"
-                                         : "Pink");
+    list_->set_row_value(kRowAccentTheme, view::accent_theme_label(to_view_theme(settings.accent_theme)));
     list_->set_row_value(kRowBrightness, std::to_string(settings.brightness_percent) + "%");
     list_->set_row_value(kRowScreenTimeout, timeout_label(settings.screen_timeout_seconds));
     list_->set_row_value(kRowRotation, std::to_string(settings.rotation_degrees) + " deg");

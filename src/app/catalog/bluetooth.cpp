@@ -16,7 +16,7 @@ namespace catalog {
 const std::vector<ModuleDescriptor>& bluetooth() {
     static const std::vector<ModuleDescriptor> rows = {
         {"ble-scan", "BLE Scanner", "Scan BLE devices (btmgmt, 8s); list with RSSI, save CSV/JSONL.",
-         platform::Capability::Filesystem, false, false, {}, &screen::create_ble_scan_screen, view::ICON_BLUETOOTH},
+         platform::Capability::BleScan, false, false, {}, &screen::create_ble_scan_screen, view::ICON_BLUETOOTH},
         {"bluetooth-version", "BlueZ version", "Show the installed bluetoothctl version.",
          platform::Capability::Filesystem, false, false, {"bluetoothctl", "--version"},
          &screen::create_tool_module_screen, view::ICON_INFO_CIRCLE},

@@ -13,6 +13,7 @@
 #include "settings_store.h"
 #include "theme.h"
 #include "toast.h"
+#include "ui_const.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -174,7 +175,7 @@ void LootScreen::rebuild() {
     }
     list_->clear();
     for (const auto& item : entries_) {
-        list_->add_row(item.display, format_size(item.size));
+        list_->add_row(item.display, format_size(item.size), true, view::ICON_FILE_TEXT);
     }
     if (entries_.empty()) {
         list_->add_row("(no captures yet)", "");

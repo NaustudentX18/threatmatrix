@@ -72,8 +72,8 @@ void ModuleScreen::begin() {
 
     if (descriptor.active) {
         set_state(State::Confirming,
-                  "This module transmits. Press ENTER to confirm you own or are authorized to "
-                  "test the systems in range. ESC cancels.");
+                  "This module transmits or changes radio/device state. Press ENTER to confirm you "
+                  "own or are authorized to test the systems in range. ESC cancels.");
         return;
     }
 
@@ -122,15 +122,17 @@ void ModuleScreen::render_state() {
         lv_obj_remove_style_all(status_box_);
         lv_obj_set_size(status_box_, LV_PCT(100), LV_PCT(100));
         lv_obj_set_flex_flow(status_box_, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(status_box_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-        lv_obj_set_style_pad_all(status_box_, 6, 0);
-        lv_obj_set_style_pad_row(status_box_, 3, 0);
+        lv_obj_set_flex_align(status_box_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_all(status_box_, 12, 0);
+        lv_obj_set_style_pad_row(status_box_, 5, 0);
         lv_obj_clear_flag(status_box_, LV_OBJ_FLAG_SCROLLABLE);
+        reactive::bind_theme(status_box_, view_model().dark_mode_subject(), reactive::ThemeRole::Card);
 
         const lv_font_t* title_font = assets().load_standard_font(14);
         status_title_ = lv_label_create(status_box_);
         lv_obj_set_style_text_font(status_title_, title_font ? title_font : &lv_font_montserrat_14, 0);
         reactive::bind_theme(status_title_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
+        reactive::bind_theme_accent_text(status_title_, view_model().accent_subject());
 
         const lv_font_t* detail_font = assets().load_standard_font(10, app::StandardFontWeight::Regular);
         status_detail_ = lv_label_create(status_box_);
@@ -185,7 +187,7 @@ void ModuleScreen::show_confirmation() {
     if (!confirm_row_) {
         confirm_row_ = lv_obj_create(status_box_);
         lv_obj_remove_style_all(confirm_row_);
-        lv_obj_set_size(confirm_row_, LV_PCT(100), 20);
+        lv_obj_set_size(confirm_row_, LV_PCT(100), 26);
         lv_obj_add_flag(confirm_row_, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(confirm_row_, LV_OBJ_FLAG_SCROLLABLE);
         reactive::bind_theme(confirm_row_, view_model().dark_mode_subject(), reactive::ThemeRole::Button);

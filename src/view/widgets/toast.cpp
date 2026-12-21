@@ -38,7 +38,7 @@ void Toast::build() {
     lv_obj_set_size(core_obj_, config_.min_width, config_.min_height);
     lv_obj_align(core_obj_, LV_ALIGN_BOTTOM_MID, 0, -config_.bottom_offset);
     lv_obj_set_style_radius(core_obj_, 10, 0);
-    lv_obj_set_style_border_width(core_obj_, 0, 0);
+    lv_obj_set_style_border_width(core_obj_, 1, 0);
     lv_obj_set_style_bg_opa(core_obj_, LV_OPA_90, 0);
     lv_obj_set_style_shadow_width(core_obj_, 8, 0);
     lv_obj_set_style_shadow_opa(core_obj_, LV_OPA_10, 0);
@@ -257,6 +257,23 @@ void Toast::apply_theme() {
     lv_obj_set_style_bg_color(core_obj_, colors.button, 0);
     lv_obj_set_style_shadow_color(core_obj_, lv_color_black(), 0);
     lv_obj_set_style_text_color(label_, colors.text, 0);
+    lv_color_t border = colors.border;
+    switch (tone_) {
+    case ToastTone::Success:
+        border = colors.success;
+        break;
+    case ToastTone::Warning:
+        border = colors.warning;
+        break;
+    case ToastTone::Error:
+        border = colors.error;
+        break;
+    case ToastTone::Default:
+    default:
+        border = colors.primary;
+        break;
+    }
+    lv_obj_set_style_border_color(core_obj_, border, 0);
     update_label_text();
     lv_obj_update_layout(label_);
     lv_obj_center(label_);

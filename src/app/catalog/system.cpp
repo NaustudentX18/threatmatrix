@@ -45,6 +45,19 @@ const std::vector<ModuleDescriptor>& system() {
          false, false,
          {"/bin/sh", "-c", "systemctl status gpsd --no-pager 2>&1 | head -12; echo; ls -l /dev/ttyS* /dev/serial* /dev/ttyUSB* /dev/ttyACM* 2>/dev/null"},
          &screen::create_tool_module_screen, view::ICON_GPS},
+        {"sys-wordlist", "Download wordlist",
+         "Download rockyou.txt (~140 MB) to the Threat Matrix data dir for WPA cracking.",
+         platform::Capability::Filesystem, false, false,
+         {"/bin/sh", "-c",
+          "D=\"${XDG_DATA_HOME:-$HOME/.local/share}/threatmatrix/wordlists\"; mkdir -p \"$D\" || exit 1; "
+          "OUT=\"$D/rockyou.txt\"; PART=\"$D/rockyou.txt.part\"; "
+          "if [ -s \"$OUT\" ]; then echo \"wordlist present: $OUT\"; ls -lh \"$OUT\"; exit 0; fi; "
+          "echo \"Downloading rockyou.txt ...\"; "
+          "curl -fL --max-time 300 --connect-timeout 60 -o \"$PART\" "
+          "'https://github.com/brannondorsey/naive-hashcat/releases/download/data/rockyou.txt' || "
+          "{ rm -f \"$PART\"; echo 'download failed'; exit 1; }; "
+          "mv \"$PART\" \"$OUT\" && chmod 600 \"$OUT\" && ls -lh \"$OUT\""},
+         &screen::create_tool_module_screen, view::ICON_DOWNLOAD},
     };
     return rows;
 }

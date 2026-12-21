@@ -23,7 +23,7 @@ namespace screen {
 // WPA handshake capture and cracking, gated on verified injection and the
 // per-session authorized-use confirmation:
 //   - airodump-ng -c <ch> --bss <bssid> -w <loot prefix> <mon>   (capture)
-//   - deauth handshake deauth (aireplay-ng --deauth 5)           (kick)
+//   - deauth kick while capture is running (aireplay-ng --deauth 5)
 //   - aircrack-ng -w <wordlist> <loot cap>                       (crack)
 // On success the recovered PSK is written to loot.
 class HandshakeCrackScreen : public ModuleScreen {
@@ -44,10 +44,20 @@ class HandshakeCrackScreen : public ModuleScreen {
     void show_aps();
     void start_capture(std::size_t ap_index);
     void start_kick();
+    void finish_capture();
+    void clear_timers();
     void start_crack();
     void append_log(const std::string& text);
 
+    static void kick_output_trampoline(void* owner, const std::string& text, bool exited);
+    static void kick_timer_cb(lv_timer_t* timer);
+    static void capture_timer_cb(lv_timer_t* timer);
+
     platform::ProcessRunner runner_;
+    platform::ProcessRunner kick_runner_;
+    lv_timer_t* kick_timer_{nullptr};
+    lv_timer_t* capture_timer_{nullptr};
+    bool capture_finishing_{false};
     Phase phase_{Phase::Idle};
     bool stopped_{false};
     std::string interface_;

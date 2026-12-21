@@ -87,6 +87,7 @@ int32_t FocusList::add_row(const std::string& title, const std::string& value, b
     const lv_font_t* value_font = assets_.load_standard_font(10, app::StandardFontWeight::Regular);
     const lv_font_t* title_face = title_font ? title_font : &lv_font_montserrat_12;
     const lv_font_t* value_face = value_font ? value_font : &lv_font_montserrat_10;
+    lv_obj_set_style_pad_hor(row.object, 4, 0);
 
     // A fixed one-line height is what makes the dot mode work: without it
     // LVGL grows the label to fit the wrapped text, so a long title wraps
@@ -100,7 +101,7 @@ int32_t FocusList::add_row(const std::string& title, const std::string& value, b
         lv_label_set_text(row.icon, glyph);
         lv_obj_set_style_text_font(row.icon, icon_font ? icon_font : &lv_font_montserrat_16, 0);
         ::reactive::bind_theme_accent_text(row.icon, view_model_.accent_subject());
-        lv_obj_align(row.icon, LV_ALIGN_LEFT_MID, 4, 0);
+        lv_obj_align(row.icon, LV_ALIGN_LEFT_MID, 2, 0);
     }
 
     row.title = lv_label_create(row.object);
@@ -140,6 +141,63 @@ int32_t FocusList::add_row(const std::string& title, const std::string& value, b
         lv_group_add_obj(group_ ? group_ : ensure_default_group(), row.object);
     }
     return index;
+}
+
+void FocusList::add_header(const std::string& title) {
+    if (!core_obj_) {
+        build();
+    }
+    if (!core_obj_) {
+        return;
+    }
+    auto* header = lv_obj_create(core_obj_);
+    lv_obj_remove_style_all(header);
+    lv_obj_set_size(header, LV_PCT(100), 16);
+    lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_top(header, 3, 0);
+    lv_obj_set_style_pad_left(header, 4, 0);
+
+    auto* label = lv_label_create(header);
+    lv_label_set_text(label, title.c_str());
+    const lv_font_t* font = assets_.load_standard_font(10);
+    lv_obj_set_style_text_font(label, font ? font : &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_letter_space(label, 1, 0);
+    lv_obj_set_style_text_opa(label, LV_OPA_80, 0);
+    ::reactive::bind_theme_accent_text(label, view_model_.accent_subject());
+    lv_obj_align(label, LV_ALIGN_LEFT_MID, 0, 0);
+}
+
+void FocusList::set_row_value_tone(int32_t index, RowTone tone) {
+    if (index < 0 || index >= static_cast<int32_t>(rows_.size())) {
+        return;
+    }
+    auto& row = rows_[static_cast<std::size_t>(index)];
+    row.tone = tone;
+    if (!row.value || !lv_obj_is_valid(row.value)) {
+        return;
+    }
+    const auto colors = view::palette(view_model_.is_dark_mode());
+    lv_color_t color = colors.text;
+    switch (tone) {
+    case RowTone::Accent:
+        color = lv_subject_get_color(view_model_.accent_subject());
+        break;
+    case RowTone::Success:
+        color = colors.success;
+        break;
+    case RowTone::Warning:
+        color = colors.warning;
+        break;
+    case RowTone::Error:
+        color = colors.error;
+        break;
+    case RowTone::Muted:
+        color = colors.text_disabled;
+        break;
+    case RowTone::Default:
+        break;
+    }
+    lv_obj_set_style_text_color(row.value, color, 0);
 }
 
 void FocusList::clear() {

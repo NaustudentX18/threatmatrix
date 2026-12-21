@@ -203,6 +203,28 @@ std::string bool_text(bool value) {
     return value ? "yes" : "no";
 }
 
+std::string accent_text(model::AccentThemeId theme) {
+    switch (theme) {
+    case model::AccentThemeId::Pink:
+        return "pink";
+    case model::AccentThemeId::Orange:
+        return "orange";
+    case model::AccentThemeId::Teal:
+        return "teal";
+    case model::AccentThemeId::Blue:
+        return "blue";
+    case model::AccentThemeId::Violet:
+        return "violet";
+    case model::AccentThemeId::Emerald:
+        return "emerald";
+    case model::AccentThemeId::Amber:
+        return "amber";
+    case model::AccentThemeId::Cyan:
+        return "cyan";
+    }
+    return "pink";
+}
+
 } // namespace
 
 bool load_settings(const std::string& path, model::Settings& settings, std::string& error) {
@@ -274,6 +296,18 @@ bool load_settings(const std::string& path, model::Settings& settings, std::stri
         else if (normalized == "blue") {
             settings.accent_theme = model::AccentThemeId::Blue;
         }
+        else if (normalized == "violet") {
+            settings.accent_theme = model::AccentThemeId::Violet;
+        }
+        else if (normalized == "emerald") {
+            settings.accent_theme = model::AccentThemeId::Emerald;
+        }
+        else if (normalized == "amber") {
+            settings.accent_theme = model::AccentThemeId::Amber;
+        }
+        else if (normalized == "cyan") {
+            settings.accent_theme = model::AccentThemeId::Cyan;
+        }
         else {
             error = "invalid value for display.accent";
             return false;
@@ -335,14 +369,7 @@ bool save_settings(const std::string& path, const model::Settings& settings, std
     }
 
     document.set("display", "colour_mode", settings.dark_mode() ? "dark" : "light");
-    document.set("display", "accent",
-                 settings.accent_theme == model::AccentThemeId::Pink
-                     ? "pink"
-                     : settings.accent_theme == model::AccentThemeId::Orange
-                           ? "orange"
-                           : settings.accent_theme == model::AccentThemeId::Teal
-                                 ? "teal"
-                                 : "blue");
+    document.set("display", "accent", accent_text(settings.accent_theme));
     document.set("display", "brightness", std::to_string(settings.brightness_percent));
     document.set("display", "screen_timeout", std::to_string(settings.screen_timeout_seconds));
     document.set("display", "rotation", std::to_string(settings.rotation_degrees));

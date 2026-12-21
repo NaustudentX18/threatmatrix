@@ -396,11 +396,12 @@ CapabilityStatus probe_capability(Capability capability) {
             status.detail = "no Bluetooth adapter found";
             break;
         }
-        // The gating doc defines ble_scan as "adapter present and scanning".
-        // An adapter registered with the kernel says nothing about rfkill, a
-        // running bluetoothd or a working scan, and no verified scan probe
-        // exists yet (M0). Stay unavailable rather than claim it.
-        status.detail = "adapter present; scanning not verified on this device (M0)";
+        if (!command_exists("btmgmt")) {
+            status.detail = "adapter present but btmgmt is not installed (package: bluez)";
+            break;
+        }
+        status.available = true;
+        status.detail = "adapter present; btmgmt available";
         break;
     }
     case Capability::BleAdv:

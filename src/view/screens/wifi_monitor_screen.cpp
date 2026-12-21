@@ -7,18 +7,23 @@
 #include "wifi_monitor_screen.h"
 
 #include "asset_manager.h"
+#include "bar_chart.h"
 #include "bindings.h"
 #include "capabilities.h"
 #include "focus_list.h"
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 #include "wifi_monitor.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
+#include <vector>
 
 namespace screen {
 namespace {
@@ -104,10 +109,14 @@ void WifiMonitorScreen::build_module(lv_obj_t* module_area) {
     lv_obj_set_style_text_font(status_label_, face, 0);
     reactive::bind_theme(status_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
+    chart_ = std::make_unique<view::widgets::BarChartWidget>(module_area, 312, 20);
+    chart_->build();
+    lv_obj_set_pos(chart_->root(), 4, 16);
+
     list_ = std::make_unique<view::widgets::FocusList>(module_area, view_model(), assets(), group());
     list_->build();
-    lv_obj_set_height(list_->root(), 92);
-    lv_obj_align(list_->root(), LV_ALIGN_TOP_MID, 0, 16);
+    lv_obj_set_height(list_->root(), 68);
+    lv_obj_align(list_->root(), LV_ALIGN_TOP_MID, 0, 38);
 }
 
 void WifiMonitorScreen::on_output_trampoline(void* owner, const std::string& text, bool exited) {
@@ -182,14 +191,25 @@ void WifiMonitorScreen::refresh_snapshot() {
         return;
     }
     const std::string csv_path = prefix_ + "-01.csv";
+    std::error_code size_error;
+    const auto file_size = std::filesystem::file_size(csv_path, size_error);
+    if (size_error) {
+        return;
+    }
+    // airodump-ng rewrites the CSV continuously. Cap the per-tick read so a
+    // long capture cannot allocate the whole growing file on every refresh.
+    constexpr std::uintmax_t kMaxCsvRead = 512 * 1024;
+    const std::size_t to_read = static_cast<std::size_t>(std::min<std::uintmax_t>(file_size, kMaxCsvRead));
+    if (to_read == 0) {
+        return;
+    }
     std::ifstream file(csv_path, std::ios::binary);
     if (!file) {
         return;
     }
-    std::string content;
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    content = buffer.str();
+    std::string content(to_read, '\0');
+    file.read(content.data(), static_cast<std::streamsize>(to_read));
+    content.resize(static_cast<std::size_t>(file.gcount()));
     if (content.empty()) {
         return;
     }
@@ -215,6 +235,21 @@ void WifiMonitorScreen::refresh_snapshot() {
         return;
     }
     last_signature_ = new_signature;
+    if (chart_) {
+        std::map<int32_t, int32_t> per_channel;
+        for (const auto& ap : snapshot_.access_points) {
+            if (ap.channel > 0) {
+                ++per_channel[ap.channel];
+            }
+        }
+        std::vector<std::pair<int32_t, int32_t>> sorted(per_channel.begin(), per_channel.end());
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::vector<float> bars;
+        for (std::size_t i = 0; i < sorted.size() && i < 12; ++i) {
+            bars.push_back(static_cast<float>(sorted[i].second));
+        }
+        chart_->set_values(bars);
+    }
     const int32_t previous = list_->selected();
     list_->clear();
 
@@ -226,7 +261,10 @@ void WifiMonitorScreen::refresh_snapshot() {
         }
         std::ostringstream value;
         value << "AP ch" << ap.channel << " " << ap.power << "dBm " << ap.privacy;
-        list_->add_row(ap.ssid.empty() ? "(hidden " + ap.bssid + ")" : ap.ssid, value.str());
+        list_->add_row(ap.ssid.empty() ? "(hidden " + ap.bssid + ")" : ap.ssid,
+                       value.str(),
+                       true,
+                       view::ICON_WIFI_HIGH);
     }
     for (const auto& station : snapshot_.stations) {
         if (rows++ >= kMaxRows) {
@@ -234,7 +272,7 @@ void WifiMonitorScreen::refresh_snapshot() {
         }
         std::ostringstream value;
         value << "client pwr " << station.power << " pkts " << station.packets;
-        list_->add_row(station.mac + " " + station.probe, value.str());
+        list_->add_row(station.mac + " " + station.probe, value.str(), true, view::ICON_NET);
     }
     if (rows == 0) {
         list_->add_row("Waiting for 802.11 frames...", "");

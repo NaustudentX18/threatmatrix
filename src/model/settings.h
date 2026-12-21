@@ -50,6 +50,10 @@ enum class AccentThemeId {
     Orange,
     Teal,
     Blue,
+    Violet,
+    Emerald,
+    Amber,
+    Cyan,
 };
 
 // Everything the shell persists between runs. PIN material is stored as a

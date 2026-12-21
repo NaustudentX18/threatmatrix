@@ -13,6 +13,7 @@
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -166,7 +167,7 @@ void WifiScanScreen::populate() {
         if (ap.wps) {
             value << " WPS";
         }
-        list_->add_row(title, value.str());
+        list_->add_row(title, value.str(), true, ap.ssid.empty() ? view::ICON_WIFI_NONE : view::ICON_WIFI_HIGH);
     }
     if (aps_.empty()) {
         if (status_label_) {

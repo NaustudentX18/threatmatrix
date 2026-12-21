@@ -14,6 +14,7 @@
 #include <string>
 
 namespace view::widgets {
+class BarChartWidget;
 class FocusList;
 }
 
@@ -55,6 +56,7 @@ class WifiMonitorScreen : public ModuleScreen {
     std::string last_signature_;
     model::AirodumpSnapshot snapshot_;
     std::unique_ptr<view::widgets::FocusList> list_;
+    std::unique_ptr<view::widgets::BarChartWidget> chart_;
     lv_obj_t* status_label_{nullptr};
 };
 

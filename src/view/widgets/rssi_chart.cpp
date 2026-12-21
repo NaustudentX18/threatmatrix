@@ -38,7 +38,7 @@ void RssiChart::build() {
     lv_obj_set_style_bg_opa(chart_, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_color(chart_, lv_color_hex(0x2a1650), LV_PART_MAIN);
     lv_obj_set_style_border_width(chart_, 1, LV_PART_MAIN);
-    lv_obj_set_style_radius(chart_, 2, LV_PART_MAIN);
+    lv_obj_set_style_radius(chart_, 6, LV_PART_MAIN);
     lv_obj_set_style_pad_all(chart_, 2, LV_PART_MAIN);
     lv_obj_set_style_pad_column(chart_, 0, LV_PART_MAIN);
     lv_obj_set_style_line_color(chart_, lv_color_hex(0x3d2270), LV_PART_MAIN);
@@ -54,8 +54,9 @@ void RssiChart::build() {
     lv_obj_set_style_line_color(chart_, accent_color(), LV_PART_ITEMS);
 
     if (accent_) {
-        // Recolor the trace when the accent theme changes.
-        accent_observer_ = lv_subject_add_observer(accent_, accent_observer_cb, this);
+        // Recolor the trace when the accent theme changes. Tied to chart_
+        // lifetime so deleting the widget never leaves a dangling observer.
+        accent_observer_ = lv_subject_add_observer_obj(accent_, accent_observer_cb, chart_, this);
     }
 }
 

@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 
+#include <sys/wait.h>
+
 namespace platform {
 namespace {
 
@@ -310,6 +312,21 @@ std::string channel_hop_script(const std::string& iface) {
     return "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; "
            "while true; do for c in " +
            list + "; do timeout 5 iw dev " + iface + " set channel $c 2>/dev/null; sleep 0.2; done; done";
+}
+
+bool set_interface_channel(const std::string& iface, int channel) {
+    if (!is_valid_interface_name(iface) || channel <= 0 || channel > 233) {
+        return false;
+    }
+    const std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; timeout 5 iw dev " + iface +
+                               " set channel " + std::to_string(channel);
+    const std::string command = "sudo -n /bin/sh -c '" + script + "' >/dev/null 2>&1";
+    FILE* pipe = popen(command.c_str(), "r");
+    if (!pipe) {
+        return false;
+    }
+    const int status = pclose(pipe);
+    return status >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 void cleanup_monitor(const std::string& iface, const std::string& monitor_iface) {

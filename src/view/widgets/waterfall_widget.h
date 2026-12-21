@@ -29,6 +29,8 @@ class WaterfallWidget : public BaseWidgets {
 
   private:
     void paint();
+    void rebuild_palette_lut();
+    static void accent_observer_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     int32_t width_;
     int32_t height_;

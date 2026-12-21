@@ -13,6 +13,7 @@
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -134,7 +135,9 @@ void HostScanScreen::on_output_trampoline(void* owner, const std::string& text, 
 
 void HostScanScreen::on_output(const std::string& text, bool exited) {
     if (phase_ == Phase::Discovering) {
-        output_ += text;
+        if (output_.size() < 512 * 1024) {
+            output_ += text;
+        }
         if (exited) {
             populate_hosts();
         }
@@ -170,7 +173,7 @@ void HostScanScreen::populate_hosts() {
                 value += " " + host.vendor;
             }
         }
-        list_->add_row(host.ip, value);
+        list_->add_row(host.ip, value, true, view::ICON_NET);
     }
     if (hosts_.empty()) {
         if (status_label_) {

@@ -104,23 +104,28 @@ void MatrixScreen::build_module(lv_obj_t* module_area) {
 
     rf_label_ = lv_label_create(module_area);
     lv_label_set_text(rf_label_, "SYNTHETIC RF");
-    lv_obj_set_width(rf_label_, 96);
-    lv_obj_set_pos(rf_label_, 220, 1);
-    lv_obj_set_style_text_align(rf_label_, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_width(rf_label_, 90);
+    lv_obj_set_pos(rf_label_, 226, 1);
+    lv_obj_set_style_text_align(rf_label_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(rf_label_, face, 0);
     lv_obj_set_style_text_color(rf_label_, lv_color_hex(view::color::kAccentOrange), 0);
+    lv_obj_set_style_bg_color(rf_label_, lv_color_hex(0x1b0a3f), 0);
+    lv_obj_set_style_bg_opa(rf_label_, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(rf_label_, 4, 0);
+    lv_obj_set_style_pad_hor(rf_label_, 4, 0);
+    lv_obj_set_style_pad_ver(rf_label_, 1, 0);
 
-    rssi_chart_ = std::make_unique<view::widgets::RssiChart>(module_area, 312, 26, view_model().accent_subject());
+    rssi_chart_ = std::make_unique<view::widgets::RssiChart>(module_area, 312, 18, view_model().accent_subject());
     rssi_chart_->build();
     lv_obj_set_pos(rssi_chart_->root(), 4, 13);
 
-    spectrum_ = std::make_unique<view::widgets::SpectrumWidget>(module_area, 312, 28);
+    spectrum_ = std::make_unique<view::widgets::SpectrumWidget>(module_area, 312, 31);
     spectrum_->build();
-    lv_obj_set_pos(spectrum_->root(), 4, 41);
+    lv_obj_set_pos(spectrum_->root(), 4, 33);
 
-    waterfall_ = std::make_unique<view::widgets::WaterfallWidget>(module_area, 312, 36);
+    waterfall_ = std::make_unique<view::widgets::WaterfallWidget>(module_area, 312, 44);
     waterfall_->build();
-    lv_obj_set_pos(waterfall_->root(), 4, 71);
+    lv_obj_set_pos(waterfall_->root(), 4, 65);
 
     refresh_rssi_label();
 }

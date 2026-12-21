@@ -84,13 +84,13 @@ bool module_matches_filter(const ModuleDescriptor& module, const std::string& fi
 const std::vector<CategoryDescriptor>& module_catalog() {
     static const std::vector<CategoryDescriptor> catalog = [] {
         std::vector<CategoryDescriptor> categories;
-        categories.push_back({"wifi", "Wi-Fi", catalog::wifi()});
-        categories.push_back({"bluetooth", "Bluetooth", catalog::bluetooth()});
-        categories.push_back({"network", "Network", catalog::network()});
-        categories.push_back({"signal", "Signal", catalog::signal()});
-        categories.push_back({"hardware", "Hardware I/O", catalog::hardware()});
-        categories.push_back({"system", "System", catalog::system()});
-        categories.push_back({"controls", "Controls", catalog::controls()});
+        categories.push_back({"wifi", "Wi-Fi", catalog::wifi(), view::ICON_WIFI_HIGH});
+        categories.push_back({"bluetooth", "Bluetooth", catalog::bluetooth(), view::ICON_BLUETOOTH});
+        categories.push_back({"network", "Network", catalog::network(), view::ICON_NET});
+        categories.push_back({"signal", "Signal", catalog::signal(), view::ICON_WAVE});
+        categories.push_back({"hardware", "Hardware I/O", catalog::hardware(), view::ICON_CHIP});
+        categories.push_back({"system", "System", catalog::system(), view::ICON_TOOLBOX});
+        categories.push_back({"controls", "Controls", catalog::controls(), view::ICON_POWER});
 
         // User-provided scripts appear here without a rebuild.
         const std::vector<std::string> scripts = platform::scan_user_scripts(platform::user_scripts_dir());
@@ -102,7 +102,7 @@ const std::vector<CategoryDescriptor>& module_catalog() {
                 modules.push_back({name, name, "User script.", platform::Capability::Filesystem,
                                    false, false, {script}, &screen::create_tool_module_screen, ""});
             }
-            categories.push_back({"scripts", "User scripts", std::move(modules)});
+            categories.push_back({"scripts", "User scripts", std::move(modules), view::ICON_SERVER});
         }
 
         return categories;
@@ -112,11 +112,14 @@ const std::vector<CategoryDescriptor>& module_catalog() {
 
 const std::vector<ShellEntry>& shell_entries() {
     static const std::vector<ShellEntry> entries = {
-        {"loot", "Loot", "Browse saved scan/capture files with preview.", &create_loot_shell_entry},
-        {"settings", "Settings", "Brightness, screen timeout, colour mode, rotation.", &create_settings_screen},
-        {"about", "About", "Version, attribution, armed modules, regulatory notice.", &create_about_screen},
+        {"loot", "Loot", "Browse saved scan/capture files with preview.", &create_loot_shell_entry,
+         view::ICON_FILE_TEXT},
+        {"settings", "Settings", "Brightness, screen timeout, colour mode, rotation.", &create_settings_screen,
+         view::ICON_SETTINGS},
+        {"about", "About", "Version, attribution, armed modules, regulatory notice.", &create_about_screen,
+         view::ICON_INFO_CIRCLE},
         {"terminal", "Terminal", "Run shell commands in-session; a leading sudo runs them as root.",
-         &create_terminal_screen},
+         &create_terminal_screen, view::ICON_TERMINAL},
     };
     return entries;
 }

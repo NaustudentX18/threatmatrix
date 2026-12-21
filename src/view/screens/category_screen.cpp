@@ -7,6 +7,7 @@
 #include "category_screen.h"
 
 #include "asset_manager.h"
+#include "bindings.h"
 #include "capabilities.h"
 #include "module_registry.h"
 #include "theme.h"
@@ -15,11 +16,19 @@
 namespace screen {
 namespace {
 
-const char* gate_tag(const model::ModuleDescriptor& module) {
+struct GateTag {
+    const char* text;
+    view::widgets::FocusList::RowTone tone;
+};
+
+GateTag gate_tag(const model::ModuleDescriptor& module) {
     if (module.active) {
-        return "active";
+        return {"active", view::widgets::FocusList::RowTone::Warning};
     }
-    return platform::capability_monitor().available(module.gate) ? "ready" : "unavailable";
+    if (platform::capability_monitor().available(module.gate)) {
+        return {"ready", view::widgets::FocusList::RowTone::Success};
+    }
+    return {"unavailable", view::widgets::FocusList::RowTone::Muted};
 }
 
 } // namespace
@@ -58,8 +67,9 @@ void CategoryScreen::build_content(lv_obj_t* content) {
     lv_obj_set_style_text_font(filter_ta_, filter_font ? filter_font : &lv_font_montserrat_12, 0);
     lv_obj_set_style_pad_top(filter_ta_, 3, 0);
     lv_obj_set_style_pad_bottom(filter_ta_, 3, 0);
-    lv_obj_set_style_pad_left(filter_ta_, 8, 0);
-    lv_obj_set_style_pad_right(filter_ta_, 8, 0);
+    lv_obj_set_style_pad_left(filter_ta_, 10, 0);
+    lv_obj_set_style_pad_right(filter_ta_, 10, 0);
+    reactive::bind_theme(filter_ta_, view_model().dark_mode_subject(), reactive::ThemeRole::Card);
     lv_obj_add_event_cb(filter_ta_, filter_changed_cb, LV_EVENT_VALUE_CHANGED, this);
     lv_obj_add_event_cb(filter_ta_, filter_ready_cb, LV_EVENT_READY, this);
     lv_group_add_obj(group(), filter_ta_);
@@ -98,7 +108,9 @@ void CategoryScreen::rebuild_list() {
         if (!module_matches_filter(module, filter_)) {
             continue;
         }
-        list_->add_row(module.title, gate_tag(module), true, module.glyph);
+        const GateTag tag = gate_tag(module);
+        const int32_t row = list_->add_row(module.title, tag.text, true, module.glyph);
+        list_->set_row_value_tone(row, tag.tone);
         row_module_index_.push_back(i);
     }
 }

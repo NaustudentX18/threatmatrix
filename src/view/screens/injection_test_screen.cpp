@@ -142,6 +142,10 @@ void InjectionTestScreen::finish_test() {
         }
     }
     else {
+        // A failed re-test invalidates any earlier success marker so the
+        // active-module gate cannot remain unlocked on a stale result.
+        platform::clear_wifi_injection_verified();
+        platform::capability_monitor().invalidate();
         if (status_label_) {
             lv_label_set_text(status_label_, "Injection NOT verified");
         }

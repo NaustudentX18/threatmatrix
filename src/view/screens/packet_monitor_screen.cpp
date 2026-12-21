@@ -7,6 +7,7 @@
 #include "packet_monitor_screen.h"
 
 #include "asset_manager.h"
+#include "bar_chart.h"
 #include "bindings.h"
 #include "capabilities.h"
 #include "loot.h"
@@ -15,9 +16,11 @@
 #include "wifi_monitor.h"
 #include "wifi_packet.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cctype>
 #include <sstream>
+#include <vector>
 
 namespace screen {
 namespace {
@@ -101,10 +104,22 @@ void PacketMonitorScreen::build_module(lv_obj_t* module_area) {
     lv_obj_set_style_text_font(status_label_, face, 0);
     reactive::bind_theme(status_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
+    summary_label_ = lv_label_create(module_area);
+    lv_obj_set_pos(summary_label_, 4, 15);
+    lv_obj_set_width(summary_label_, 312);
+    lv_obj_set_height(summary_label_, lv_font_get_line_height(face));
+    lv_label_set_long_mode(summary_label_, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(summary_label_, face, 0);
+    reactive::bind_theme(summary_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
+
+    chart_ = std::make_unique<view::widgets::BarChartWidget>(module_area, 312, 38);
+    chart_->build();
+    lv_obj_set_pos(chart_->root(), 4, 29);
+
     text_label_ = lv_label_create(module_area);
-    lv_obj_set_pos(text_label_, 4, 18);
+    lv_obj_set_pos(text_label_, 4, 69);
     lv_obj_set_width(text_label_, 312);
-    lv_obj_set_height(text_label_, 86);
+    lv_obj_set_height(text_label_, 36);
     lv_label_set_long_mode(text_label_, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_font(text_label_, face, 0);
     reactive::bind_theme(text_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
@@ -201,13 +216,27 @@ void PacketMonitorScreen::refresh_text() {
     if (phase_ != Phase::Capture || !text_label_) {
         return;
     }
-    std::ostringstream text;
-    text << "Frames " << total_frames_ << "\n";
-    text << "Mgmt " << mgmt_frames_ << "  Ctrl " << ctrl_frames_ << "  Data " << data_frames_ << "\n";
-    for (const auto& [channel, count] : channel_frames_) {
-        text << "ch " << channel << ": " << count << "   ";
+    if (summary_label_) {
+        std::ostringstream summary;
+        summary << "Frames " << total_frames_ << "   Mgmt " << mgmt_frames_ << "   Ctrl " << ctrl_frames_
+                << "   Data " << data_frames_;
+        lv_label_set_text(summary_label_, summary.str().c_str());
     }
-    lv_label_set_text(text_label_, text.str().c_str());
+    std::vector<std::pair<int32_t, uint64_t>> channels(channel_frames_.begin(), channel_frames_.end());
+    std::sort(channels.begin(), channels.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    std::vector<float> bars;
+    std::ostringstream legend;
+    for (std::size_t i = 0; i < channels.size() && i < 12; ++i) {
+        bars.push_back(static_cast<float>(channels[i].second));
+        if (i != 0) {
+            legend << "  ";
+        }
+        legend << "ch" << channels[i].first << ":" << channels[i].second;
+    }
+    if (chart_) {
+        chart_->set_values(bars);
+    }
+    lv_label_set_text(text_label_, legend.str().empty() ? "Waiting for 802.11 frames..." : legend.str().c_str());
     if (status_label_) {
         const std::string status = "Monitoring " + monitor_iface_ + " (" + plan_summary_ + ", passive)";
         lv_label_set_text(status_label_, status.c_str());

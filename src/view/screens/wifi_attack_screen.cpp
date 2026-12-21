@@ -12,6 +12,7 @@
 #include "focus_list.h"
 #include "network.h"
 #include "theme.h"
+#include "ui_const.h"
 #include "wifi_monitor.h"
 
 #include <algorithm>
@@ -164,6 +165,9 @@ void WifiAttackScreen::on_output(const std::string& text, bool exited) {
             return;
         }
         const model::ApInfo& ap = aps_[selected_ap_];
+        if (ap.channel > 0 && !platform::set_interface_channel(monitor_iface_, ap.channel)) {
+            append_log("warning: could not tune " + monitor_iface_ + " to channel " + std::to_string(ap.channel) + "\n");
+        }
         std::vector<std::string> argv;
         if (plan_ == AttackPlan::Deauth) {
             append_log("aireplay-ng --deauth 0 -a " + ap.bssid + " " + monitor_iface_ + "\n");
@@ -223,7 +227,10 @@ void WifiAttackScreen::show_ap_list() {
     for (const auto& ap : aps_) {
         std::ostringstream value;
         value << "ch" << ap.channel << " " << ap.signal_dbm << "dBm " << ap.security;
-        list_->add_row(ap.ssid.empty() ? "(hidden " + ap.bssid + ")" : ap.ssid, value.str());
+        list_->add_row(ap.ssid.empty() ? "(hidden " + ap.bssid + ")" : ap.ssid,
+                       value.str(),
+                       true,
+                       view::ICON_WIFI_HIGH);
     }
     if (aps_.empty()) {
         list_->add_row("(no APs)", "");
@@ -243,10 +250,10 @@ void WifiAttackScreen::show_actions(std::size_t ap_index) {
     }
     selected_ap_ = ap_index;
     list_->clear();
-    list_->add_row("Deauth flood", "aireplay-ng");
-    list_->add_row("Beacon spam", "mdk4");
-    list_->add_row("Auth flood", "mdk4");
-    list_->add_row("< Back", "");
+    list_->add_row("Deauth flood", "aireplay-ng", true, view::ICON_LIGHTNING);
+    list_->add_row("Beacon spam", "mdk4", true, view::ICON_BROADCAST);
+    list_->add_row("Auth flood", "mdk4", true, view::ICON_PACKET);
+    list_->add_row("< Back", "", true, view::ICON_SQUARE_ARROW_LEFT);
     phase_ = Phase::ActionList;
     list_->focus_selected();
     const auto& ap = aps_[ap_index];

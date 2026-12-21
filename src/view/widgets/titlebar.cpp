@@ -95,6 +95,13 @@ void TitleBar::build() {
     lv_obj_clear_flag(core_obj_, LV_OBJ_FLAG_SCROLLABLE);
     ::reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Bar);
 
+    auto* accent_line = lv_obj_create(core_obj_);
+    lv_obj_remove_style_all(accent_line);
+    lv_obj_set_size(accent_line, LV_PCT(100), 2);
+    lv_obj_align(accent_line, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_clear_flag(accent_line, LV_OBJ_FLAG_SCROLLABLE);
+    ::reactive::bind_theme_accent_bg(accent_line, view_model_.accent_subject());
+
     title_label_ = lv_label_create(core_obj_);
     lv_label_set_text(title_label_, "");
     lv_label_set_long_mode(title_label_, LV_LABEL_LONG_DOT);

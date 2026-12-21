@@ -302,6 +302,14 @@ int Application::run() {
             return lv_color_hex(view::color::kAccentTeal);
         case model::AccentThemeId::Blue:
             return lv_color_hex(view::color::kAccentBlue);
+        case model::AccentThemeId::Violet:
+            return lv_color_hex(view::color::kAccentViolet);
+        case model::AccentThemeId::Emerald:
+            return lv_color_hex(view::color::kAccentEmerald);
+        case model::AccentThemeId::Amber:
+            return lv_color_hex(view::color::kAccentAmber);
+        case model::AccentThemeId::Cyan:
+            return lv_color_hex(view::color::kAccentCyan);
         case model::AccentThemeId::Pink:
         default:
             return lv_color_hex(view::color::kAccentPink);

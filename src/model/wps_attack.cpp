@@ -154,6 +154,17 @@ WpsResult parse_reaver_output(const std::string& output) {
     WpsResult result;
     std::string_view view(output);
     size_t pos = 0;
+    auto parse_quoted = [](std::string_view line, const char* marker) {
+        const size_t at = line.find(marker);
+        if (at == std::string_view::npos) {
+            return std::string{};
+        }
+        std::string_view rest = trimmed(line.substr(at + std::char_traits<char>::length(marker)));
+        if (rest.size() >= 2 && rest.front() == '\'' && rest.back() == '\'') {
+            return std::string(rest.substr(1, rest.size() - 2));
+        }
+        return std::string{};
+    };
     while (pos <= view.size()) {
         const size_t newline = view.find('\n', pos);
         const std::string_view line =
@@ -162,25 +173,23 @@ WpsResult parse_reaver_output(const std::string& output) {
         if (lowered.find("wps transaction succeeded") != std::string::npos ||
             lowered.find("wps pin succeeded") != std::string::npos) {
             result.pin_found = true;
-            // Lines look like:
-            //   [FAILED] WPS transaction failed, trying next pin
-            //   WPS PIN: '12345670'
-            //   WPS PSK: 'somepassphrase'
-            const size_t pin_pos = lowered.find("wps pin:");
-            if (pin_pos != std::string::npos) {
-                std::string_view rest = line.substr(pin_pos + 8);
-                rest = trimmed(rest);
-                if (rest.size() >= 2 && rest.front() == '\'' && rest.back() == '\'') {
-                    result.pin = std::string(rest.substr(1, rest.size() - 2));
-                }
+        }
+        // Reaver prints the recovered PIN and PSK on their own lines, often
+        // after the success banner:
+        //   [+] WPS PIN: '12345670'
+        //   [+] WPS PSK: 'somepassphrase'
+        if (lowered.find("wps pin:") != std::string::npos) {
+            const std::string pin = parse_quoted(std::string(line), "WPS PIN:");
+            if (!pin.empty()) {
+                result.pin = pin;
+                result.pin_found = true;
             }
-            const size_t psk_pos = lowered.find("wps psk:");
-            if (psk_pos != std::string::npos) {
-                std::string_view rest = line.substr(psk_pos + 8);
-                rest = trimmed(rest);
-                if (rest.size() >= 2 && rest.front() == '\'' && rest.back() == '\'') {
-                    result.psk = std::string(rest.substr(1, rest.size() - 2));
-                }
+        }
+        if (lowered.find("wps psk:") != std::string::npos) {
+            const std::string psk = parse_quoted(std::string(line), "WPS PSK:");
+            if (!psk.empty()) {
+                result.psk = psk;
+                result.pin_found = true;
             }
         }
         if (newline == std::string_view::npos) {

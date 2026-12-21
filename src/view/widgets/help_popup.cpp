@@ -7,6 +7,7 @@
 #include "help_popup.h"
 
 #include "asset_manager.h"
+#include "bindings.h"
 #include "theme.h"
 
 namespace view::widgets {
@@ -38,7 +39,7 @@ void HelpPopup::build() {
     lv_obj_remove_style_all(panel_);
     lv_obj_set_size(panel_, 292, 146);
     lv_obj_center(panel_);
-    lv_obj_set_style_radius(panel_, 6, 0);
+    lv_obj_set_style_radius(panel_, 8, 0);
     lv_obj_set_style_bg_opa(panel_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(panel_, 1, 0);
     lv_obj_set_style_shadow_width(panel_, 14, 0);
@@ -46,6 +47,13 @@ void HelpPopup::build() {
     lv_obj_set_style_pad_all(panel_, 0, 0);
     lv_obj_clear_flag(panel_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(panel_, LV_OBJ_FLAG_CLICKABLE);
+
+    auto* accent_line = lv_obj_create(panel_);
+    lv_obj_remove_style_all(accent_line);
+    lv_obj_set_size(accent_line, LV_PCT(100), 2);
+    lv_obj_align(accent_line, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_clear_flag(accent_line, LV_OBJ_FLAG_SCROLLABLE);
+    ::reactive::bind_theme_accent_bg(accent_line, view_model_.accent_subject());
 
     title_ = lv_label_create(panel_);
     lv_label_set_text(title_, "Keyboard");

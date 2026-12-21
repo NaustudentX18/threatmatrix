@@ -12,6 +12,7 @@
 #include "focus_list.h"
 #include "loot.h"
 #include "theme.h"
+#include "ui_const.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -172,7 +173,7 @@ void BleScanScreen::populate() {
         if (!device.address_type.empty()) {
             value << " " << device.address_type;
         }
-        list_->add_row(title, value.str());
+        list_->add_row(title, value.str(), true, view::ICON_BLUETOOTH);
     }
     if (devices_.empty()) {
         if (status_label_) {

@@ -68,19 +68,16 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
     const lv_font_t* action_face = action_font ? action_font : &lv_font_montserrat_10;
 
     // Hint items tile the bar, so the widths follow the hint count instead of
-    // assuming three hints. The key column is as wide as the widest key, so
-    // the action text gets whatever is left.
+    // assuming three hints. Each key chip is sized to its own key text so a
+    // wide "ENTER" does not starve the action labels on shorter hints.
     const int32_t item_width = (view::kScreenWidth - 2 * kBarPadding) / count;
-    int32_t widest_key = 0;
-    for (const auto& hint : hints_) {
-        lv_point_t size{};
-        lv_text_get_size(&size, hint.key.c_str(), key_face, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        widest_key = std::max(widest_key, static_cast<int32_t>(size.x));
-    }
-    const int32_t key_width = std::min(widest_key + 2, item_width * 2 / 3);
-    const int32_t action_width = item_width - key_width - kHintGap;
 
     for (const auto& hint : hints_) {
+        lv_point_t key_measure{};
+        lv_text_get_size(&key_measure, hint.key.c_str(), key_face, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const int32_t key_width = std::max(1, std::min(static_cast<int32_t>(key_measure.x) + 2, item_width * 2 / 3));
+        const int32_t chip_width = std::min(key_width + 4, std::max(item_width - kHintGap - 8, 1));
+        const int32_t action_width = std::max(item_width - chip_width - kHintGap, 1);
         auto* item = lv_obj_create(hints_row_);
         lv_obj_remove_style_all(item);
         lv_obj_set_size(item, item_width, LV_PCT(100));
@@ -90,13 +87,21 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
 
         // A fixed one-line height is what makes the dot mode work: without it
         // LVGL grows the label to fit the wrapped text and never dots it.
-        auto* key = lv_label_create(item);
+        auto* key_chip = lv_obj_create(item);
+        lv_obj_remove_style_all(key_chip);
+        lv_obj_set_size(key_chip, chip_width, 18);
+        lv_obj_clear_flag(key_chip, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_pad_all(key_chip, 0, 0);
+        ::reactive::bind_theme(key_chip, view_model_.dark_mode_subject(), ::reactive::ThemeRole::KeyChip);
+
+        auto* key = lv_label_create(key_chip);
         lv_label_set_text(key, hint.key.c_str());
         lv_label_set_long_mode(key, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(key, key_width, lv_font_get_line_height(key_face));
+        lv_obj_set_width(key, key_width);
         lv_obj_set_style_text_font(key, key_face, 0);
-        lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_RIGHT, 0);
-        ::reactive::bind_theme(key, view_model_.dark_mode_subject(), ::reactive::ThemeRole::Text);
+        lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_center(key);
+        ::reactive::bind_theme_accent_text(key, view_model_.accent_subject());
 
         auto* action = lv_label_create(item);
         lv_label_set_text(action, hint.action.c_str());

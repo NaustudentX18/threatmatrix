@@ -69,7 +69,7 @@ const std::vector<ModuleDescriptor>& wifi() {
          "Rogue open AP + captive HTTP login portal, credentials captured to portal/creds.csv.",
          platform::Capability::WifiAp, true, false, {}, &screen::create_evil_portal_screen, view::ICON_DOOR},
         {"wifi-rogue-ap", "Rogue AP", "Open AP + DHCP/DNS on the dedicated radio (authorized testing only).",
-         platform::Capability::WifiMonitor, true, true, {"/bin/sh", "-c", kRogueApScript},
+         platform::Capability::WifiAp, true, true, {"/bin/sh", "-c", kRogueApScript},
          &screen::create_tool_module_screen, view::ICON_BROADCAST},
         {"wifi-handshake", "Handshake tool",
          "Count EAPOL frames in loot .cap captures and convert to hashcat .22000 when hcxpcapngtool is installed.",
