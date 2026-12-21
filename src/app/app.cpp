@@ -12,9 +12,14 @@
 #include "base_viewmodel.h"
 #include "framebuffer.h"
 #include "help_popup.h"
+#include "i18n.h"
+#include "job_state.h"
 #include "linux_input.h"
 #include "logger.h"
 #include "paths.h"
+#include "scheduler.h"
+#include "wifi_monitor.h"
+#include "pin_lock_screen.h"
 #include "screen_manager.h"
 #include "screenshot_service.h"
 #include "settings_store.h"
@@ -24,8 +29,10 @@
 
 #include <chrono>
 #include <csignal>
+#include <functional>
 #include <string>
 #include <thread>
+#include <utility>
 
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
@@ -86,6 +93,10 @@ public:
         lv_obj_add_flag(overlay_, LV_OBJ_FLAG_HIDDEN);
     }
 
+    void set_on_idle(std::function<void()> callback) {
+        on_idle_ = std::move(callback);
+    }
+
     void set_timeout_seconds(int32_t seconds) {
         timeout_ms_ = seconds > 0 ? static_cast<uint32_t>(seconds) * 1000U : 0U;
         note_activity();
@@ -93,6 +104,7 @@ public:
 
     void note_activity() {
         last_activity_ = lv_tick_get();
+        idle_fired_ = false;
         if (overlay_ && !lv_obj_has_flag(overlay_, LV_OBJ_FLAG_HIDDEN)) {
             lv_obj_add_flag(overlay_, LV_OBJ_FLAG_HIDDEN);
         }
@@ -104,6 +116,12 @@ public:
         }
         if (lv_tick_elaps(last_activity_) >= timeout_ms_) {
             lv_obj_remove_flag(overlay_, LV_OBJ_FLAG_HIDDEN);
+            if (!idle_fired_) {
+                idle_fired_ = true;
+                if (on_idle_) {
+                    on_idle_();
+                }
+            }
         }
     }
 
@@ -111,6 +129,8 @@ private:
     lv_obj_t* overlay_{nullptr};
     uint32_t last_activity_{0};
     uint32_t timeout_ms_{0};
+    bool idle_fired_{false};
+    std::function<void()> on_idle_;
 };
 
 // Global keys: screenshot, help, and the Esc contract (short = back one
@@ -290,6 +310,16 @@ int Application::run() {
     if (!settings.load(settings_error)) {
         LOG_WARN("settings not loaded from {}: {}; using defaults", config_path, settings_error);
     }
+    app::i18n::set_language(settings.settings().language);
+
+    // A previous launch may have died with supervised jobs or a monitor VIF
+    // still alive. Clean up by recorded PID + start time (never pkill by
+    // name) and restore the dedicated radio to managed mode.
+    const auto stale_jobs = platform::cleanup_stale_jobs();
+    if (!stale_jobs.empty()) {
+        LOG_INFO("cleaned up {} stale child job(s) from a previous run", stale_jobs.size());
+    }
+    platform::recover_stale_radio_state();
 
     viewmodel::BaseViewModel view_model;
     view_model.set_dark_mode(settings.settings().dark_mode());
@@ -366,6 +396,28 @@ int Application::run() {
     ScreenManager screen_manager(view_model, assets, settings);
     screen_manager.start();
     ShortcutController shortcuts(view_model, assets, screen_manager, blanker);
+
+    model::Language applied_language = app::i18n::active_language();
+    settings.add_listener([&](const model::Settings& current) {
+        app::i18n::set_language(current.language);
+        if (app::i18n::active_language() == applied_language) {
+            return;
+        }
+        applied_language = app::i18n::active_language();
+        lv_async_call([](void* data) { static_cast<ScreenManager*>(data)->restart(); }, &screen_manager);
+    });
+    lv_timer_create([](lv_timer_t*) { platform::run_due_scheduled_payloads(); }, 5000, nullptr);
+    blanker.set_on_idle([&] {
+        if (!settings.settings().pin_enabled) {
+            return;
+        }
+        // Idle screen timeout doubles as auto-lock when a PIN is set; do not
+        // stack a second lock screen on top of an existing one.
+        if (dynamic_cast<screen::PinLockScreen*>(screen_manager.current()) != nullptr) {
+            return;
+        }
+        screen_manager.push_pin_lock();
+    });
 
     if (!settings.settings().first_run_ack) {
         screen_manager.push_first_run([&settings] {

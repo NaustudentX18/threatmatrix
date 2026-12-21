@@ -8,6 +8,15 @@ and acceptance criteria live in `docs/BUILD-PLAN.md` (staged 2026-12-15).
 > **Expanded daily-driver scope (2026-12-15):** `docs/GAP-ANALYSIS.md` catalogs
 > everything missing versus RaspyJack, Bruce CPZ, Bruce ESP32, Kali Cyberdeck and
 > the device's installed tooling, prioritized P0–P4 with a recommended build order.
+>
+> **Progress 2026-12-21:** `docs/PLAN-2026-12-21.md` Phase 0 complete and Phase 1
+> largely landed: per-radio PHY probing, interface/PHY/MAC-bound injection marker,
+> real Serial/GPS/NFC/CC1101/NRF24 metadata probes, PID+starttime job cleanup and
+> startup radio recovery, token-based 802.11 subtype classifier, loot SHA-256
+> manifest + export checksums, BLE D-Bus scan with advert decode/tracker flag,
+> WiGLE/GPX wardrive export, EAPOL quality + `.22000`, PCAP analysis tools,
+> evil-twin detection, idle auto-lock, atomic 0600 settings, Radio Test and
+> additional network recon tools. See DEVICE-NOTES.md for device evidence.
 
 ## How to read this
 
@@ -78,12 +87,12 @@ the milestones above.
 | Keyboard navigation: arrows/D-pad, Enter, short Esc = back, long Esc = exit | `wip` | M | Implemented, including the long-press timer. Verified with simulated keys only; the real keypad is M0. See [guides/INPUT-AND-NAVIGATION.md](guides/INPUT-AND-NAVIGATION.md). |
 | Framebuffer detection (no hard-coded `/dev/fb0`) | `wip` | S | `detect_framebuffer_device` honours `LV_LINUX_FBDEV_DEVICE`, then scans `/proc/fb` for `mipi`/`panel`/`lcd` excluding `hdmi`; `APP_FRAMEBUFFER_DEVICE` is only the last-resort fallback. Unit-tested; device run pending. |
 | Title bar, navbar, toast, help popup wiring | `wip` | S | Wired into `BaseScreen` and the global shortcut controller. Device run pending. |
-| Settings screen (brightness, screen timeout, colour mode, rotation, device info, PIN, language) | `wip` | M | Colour mode, brightness, screen timeout, rotation and read-only device info are implemented and persist through `SettingsStore`. PIN and language rows stay out until PIN lock and i18n land; rotation is unverified on the panel. |
+| Settings screen (brightness, screen timeout, colour mode, rotation, device info, PIN, language) | `wip` | M | Colour mode, accent theme (8), brightness, screen timeout (also idle auto-lock when PIN is set), rotation, PIN and read-only device info are implemented and persist atomically (0600). i18n/language selection remains open. |
 | About screen: version, armed-module list, regulatory e-label, attribution | `wip` | S | Implemented as a scrollable block carrying the MIT lines from `NOTICE`. The regulatory line states that no e-label is encoded in this build. |
-| First-run authorized-use notice + per-session active-module confirmation | `wip` | S | First-run notice implemented; the per-session confirmation is the `Confirming` state in `ModuleScreen`. No active module exists yet to exercise it. |
+| First-run authorized-use notice + per-session active-module confirmation | `done` | S | First-run notice implemented; active Wi-Fi/portal modules exercise the `Confirming` authorized-use state (device-verified 2026-12-15). |
 | i18n: English, Japanese, Simplified Chinese; follow system language | `todo` | M | CJK needs a CJK-capable LVGL font; Montserrat renders missing glyphs as boxes. |
-| PIN lock | `todo` | S | v4.1.6 has Set PIN. |
-| Loot/export root on filesystem (eMMC + USB stick), streaming writes | `todo` | M | No resident databases: ~350 MB usable RAM. |
+| PIN lock | `done` | S | Salted SHA-256 4-digit PIN at startup plus idle auto-lock when a PIN is set. |
+| Loot/export root on filesystem (eMMC + USB stick), streaming writes | `done` | M | Private 0600 loot tree under XDG data root or `$THREATMATRIX_LOOT`; atomic writes; `manifest.jsonl` SHA-256 chain of custody; export to a configured directory writes `SHA256SUMS`. No resident databases. |
 
 ## Epic 1 — Visualisation engine (M2)
 
@@ -104,9 +113,12 @@ confirmation. Both are `blocked` on M0.
 | Module | Fidelity | Status | Effort | Gate | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | WiFi Scanner | v4.1.6 | `done` | M | monitor mode | Lists APs with SSID/BSSID/channel/RSSI/encryption; select → detail; CSV/JSONL loot. Device-verified 2026-12-15 (`WifiScanScreen`). |
-| Packet Monitor | v4.1.6 | `wip` | M | monitor mode | Monitor workspace (`WifiMonitorScreen`) parses airodump-ng CSV/pcap into live AP+client table with packet counts; per-channel frame-rate counters still to build. |
-| Probe Sniffer | v4.1.6 | `blocked` | M | monitor mode | Captures probe requests, groups by source MAC, shows requested SSIDs. |
+| Packet Monitor | v4.1.6 | `done` | M | monitor mode | Passive tcpdump monitor with token-based subtype classifier and per-channel counters; device-verified 2026-12-15. Live AP+client workspace (`WifiMonitorScreen`) via airodump-ng. |
+| Probe Sniffer | v4.1.6 | `done` | M | monitor mode | Captures probe requests, groups by source MAC, shows requested SSIDs; CSV in loot. Device-verified 2026-12-15. |
 | Station Scanner | v4.1.6 | `wip` | M | monitor mode | Monitor workspace lists clients (MAC, power, packets, probe) from airodump CSV; AP association grouping still to add. |
+| SIGINT: EAPOL quality + hashcat export | v4.1.6 | `done` | S | monitor mode | EAPOL M1-M4 quality parser + Handshake tool converts captures to `.22000` via `hcxpcapngtool` (2026-12-21). |
+| Wardriving WiGLE/GPX | new | `wip` | S | scan + GPS | GPS-optional CSV; with a GPS fix also writes WiGLE 1.4 CSV and GPX waypoints (2026-12-21). |
+| Evil-twin detection | new | `done` | S | scan | Open AP cloning a secured SSID in range is flagged `!EVIL TWIN` in the scanner list/detail (2026-12-21). |
 | Beacon Spammer | v4.1.6 | `blocked` | M | injection | Generates beacons from a configured list; stops cleanly; honest "no injection" state otherwise. |
 | WiFi Deauther | v4.1.6 | `blocked` | M | injection | Targeted and broadcast deauth with a visible reason code; requires confirmation. |
 | Auth Flood | v4.1.6 | `blocked` | M | injection | Auth-frame flood with rate control and a stop path. |
@@ -145,7 +157,7 @@ authorized-use confirmation.
 | SIGINT: Karma Attack | v4.1.6 | `blocked` | L | AP mode + injection | Rogue AP responding to probes; active, confirmation-gated. |
 | SIGINT: Wardriving | v4.1.6 | `blocked` | M | monitor mode + GPS optional | Streams GPS-tagged AP observations to CSV; works without GPS, tagged as untagged. |
 | SIGINT: IoT Recon | v4.1.6 | `blocked` | M | monitor mode | Identifies IoT-class devices from observed traffic patterns. |
-| SIGINT: Loot | v4.1.6 | `wip` | M | filesystem | `LootScreen` lists files/sizes with capped preview; export/delete still to add. |
+| SIGINT: Loot | v4.1.6 | `wip` | M | filesystem | `LootScreen` lists files/sizes with capped preview; export writes SHA-256 checksums; delete still to add. |
 | SIGINT: Flockjaw | reconstructed | `blocked` | L | monitor mode | Provisional fidelity. |
 
 ## Epic 5 — External radio hardware (Tier B, M5)
@@ -168,7 +180,7 @@ detection plus the upstream-style "NO MODULE DETECTED" screen. Attachment path
 | --- | --- | --- | --- | --- |
 | Serial Monitor | v4.1.6 | `done` | M | Catalog tools: ttyS0 @9600/115200 raw monitor (device-verified hardware path). |
 | Update Firmware | v4.1.6 | `todo` | M | Maps to `.deb`/APPLaunch update, not ESP OTA. Must not brick: stage, verify, then swap. |
-| Radio Test | v4.1.6 | `todo` | S | Hardware self-check that feeds the gating layer. |
+| Radio Test | `wip` | S | `System > Radio test` runs a device self-check (Wi-Fi modes per PHY, rfkill, Bluetooth, IR, serial, SPI, I2C, GPS, USB, memory, injection marker); compiled capability probes also feed gating. |
 | Touch Calibrate | v4.1.6 | `blocked` | S | Only if M0 finds a touch controller; otherwise the entry is omitted, not faked. |
 
 ## Epic 7 — v4.x extras (M7)
@@ -185,13 +197,13 @@ detection plus the upstream-style "NO MODULE DETECTED" screen. Attachment path
 
 | Item | Status | Effort | Notes |
 | --- | --- | --- | --- |
-| `.deb` install → APPLaunch entry with icon → launch → return | `todo` | S | Verified on device, including after reboot. |
-| Four clean 320×170 screenshots from the device framebuffer | `todo` | S | No emulator chrome, no padding; distinct screens. |
-| `app-builder.json` store copy re-reviewed against the shipped build | `todo` | S | Copy must describe what the build does, not the vision. |
+| `.deb` install → APPLaunch entry with icon → launch → return | `wip` | S | Installed and launched on FogoPuter 2026-12-21; APPLaunch user service restarted; post-reboot check still open. |
+| Four clean 320×170 screenshots from the device framebuffer | `done` | S | `screenshot/device-root.png`, `device-wifi-scan.png`, `device-ble-scan.png`, `device-radio-test.png` (raw 320×170 framebuffer captures). |
+| `app-builder.json` store copy re-reviewed against the shipped build | `done` | S | Description refreshed 2026-12-21; lists implemented/gated modules and avoids unimplemented claims. |
 | `share_code` chosen at submission time | `todo` | S | 4 alphanumerics, unique store-wide, cannot be rotated later. |
 | GitHub release with `.deb` + checksums | `todo` | S | |
 | Application Store submission | `deferred` | S | Only on explicit request; active modules may be rejected in review. |
-| CI: format + desktop build; add device cross build | `todo` | M | Template CI covers format and desktop; add the AArch64 package job. |
+| CI: format + desktop build + host tests; add device cross build | `wip` | M | CI now runs host tests; the AArch64 package job needs the shared CM0 BSP sysroot and still runs locally via `cpz-cmake`. |
 | Contributor guide + issue templates | `todo` | S | |
 
 ## Open questions

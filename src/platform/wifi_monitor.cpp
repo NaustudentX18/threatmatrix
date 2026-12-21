@@ -85,7 +85,8 @@ std::string interface_phy_name(const std::string& iface) {
 }
 
 std::string run_iw_phy_info(const std::string& phy) {
-    const std::string command = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; timeout 10 iw phy " + phy + " info 2>/dev/null";
+    const std::string command = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; timeout 10 iw phy " +
+                                phy + " info 2>/dev/null";
     FILE* pipe = popen(command.c_str(), "r");
     if (!pipe) {
         return {};
@@ -152,7 +153,8 @@ std::vector<ChannelHop> parse_iw_phy_channels(const std::string& iw_phy_info) {
         const std::size_t mhz = line.find(" MHz");
         const std::size_t open = line.find('[');
         const std::size_t close = line.find(']');
-        if (mhz == std::string::npos || open == std::string::npos || close == std::string::npos || close <= open) {
+        if (mhz == std::string::npos || open == std::string::npos || close == std::string::npos ||
+            close <= open) {
             continue;
         }
         int frequency = 0;
@@ -188,9 +190,8 @@ std::vector<int> make_hop_plan(const std::vector<ChannelHop>& channels) {
         }
     }
     const std::vector<int> priority_24{1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14};
-    const std::vector<int> priority_5{36, 40, 44, 48, 149, 153, 157, 161, 165, 52, 56, 60, 64,
-                                     100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144,
-                                     169, 173, 177};
+    const std::vector<int> priority_5{36,  40,  44,  48,  149, 153, 157, 161, 165, 52,  56,  60,  64,  100,
+                                      104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 169, 173, 177};
     const std::vector<int> priority_6{5, 21, 37, 53, 69, 85, 101, 117, 133, 149, 165, 181, 197, 213, 229};
     const std::vector<int> ordered_24 = order_band(band_24_supported, priority_24);
     const std::vector<int> ordered_5 = order_band(band_5_supported, priority_5);
@@ -285,8 +286,7 @@ std::string monitor_start_script(const std::string& iface) {
            iface +
            " 2>&1; "
            "timeout 5 ip link set " +
-           iface +
-           "mon up 2>/dev/null || true; true";
+           iface + "mon up 2>/dev/null || true; true";
 }
 
 std::string channel_hop_script(const std::string& iface) {
@@ -318,8 +318,8 @@ bool set_interface_channel(const std::string& iface, int channel) {
     if (!is_valid_interface_name(iface) || channel <= 0 || channel > 233) {
         return false;
     }
-    const std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; timeout 5 iw dev " + iface +
-                               " set channel " + std::to_string(channel);
+    const std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; timeout 5 iw dev " +
+                               iface + " set channel " + std::to_string(channel);
     const std::string command = "sudo -n /bin/sh -c '" + script + "' >/dev/null 2>&1";
     FILE* pipe = popen(command.c_str(), "r");
     if (!pipe) {
@@ -335,8 +335,8 @@ void cleanup_monitor(const std::string& iface, const std::string& monitor_iface)
     }
     std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; ";
     if (is_valid_interface_name(monitor_iface)) {
-        script += "timeout 5 ip link del " + monitor_iface + " 2>/dev/null; timeout 10 airmon-ng stop " + monitor_iface +
-                  " >/dev/null 2>&1; ";
+        script += "timeout 5 ip link del " + monitor_iface + " 2>/dev/null; timeout 10 airmon-ng stop " +
+                  monitor_iface + " >/dev/null 2>&1; ";
     }
     if (is_valid_interface_name(iface)) {
         script += "timeout 10 airmon-ng stop " + iface + " >/dev/null 2>&1; timeout 5 ip link set " + iface +
@@ -365,13 +365,10 @@ std::string attack_monitor_start(const std::string& attack_iface) {
                                attack_iface +
                                " up 2>/dev/null || true; "
                                "timeout 10 iw dev " +
-                               attack_iface +
-                               " interface add " +
-                               attack_iface +
+                               attack_iface + " interface add " + attack_iface +
                                "mon type monitor 2>/dev/null || true; "
                                "timeout 5 ip link set " +
-                               attack_iface +
-                               "mon up 2>/dev/null || true; true";
+                               attack_iface + "mon up 2>/dev/null || true; true";
     const std::string command = "sudo -n /bin/sh -c '" + script + "' >/dev/null 2>&1";
     FILE* pipe = popen(command.c_str(), "r");
     if (pipe) {
@@ -393,12 +390,37 @@ void attack_restore(const std::string& attack_iface) {
                                attack_iface +
                                "mon 2>/dev/null || true; "
                                "ip link set " +
-                               attack_iface +
-                               " up 2>/dev/null || true; true";
+                               attack_iface + " up 2>/dev/null || true; true";
     const std::string command = "sudo -n /bin/sh -c '" + script + "' >/dev/null 2>&1";
     FILE* pipe = popen(command.c_str(), "r");
     if (pipe) {
         pclose(pipe);
+    }
+}
+
+void recover_stale_radio_state() {
+    const std::string iface = pick_monitor_interface();
+    if (iface.empty()) {
+        return;
+    }
+    std::string monitor = find_monitor_interface(iface);
+    if (monitor.empty()) {
+        // pick_monitor_interface() may have returned an existing monitor VIF
+        // when no managed base interface was present.
+        std::ifstream type_file("/sys/class/net/" + iface + "/type");
+        int type = 0;
+        if (type_file >> type && (type == 801 || type == 803)) {
+            monitor = iface;
+        }
+    }
+    if (monitor.empty()) {
+        return;
+    }
+    if (monitor == iface) {
+        cleanup_monitor({}, monitor);
+    }
+    else {
+        cleanup_monitor(iface, monitor);
     }
 }
 

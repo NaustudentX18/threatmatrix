@@ -15,6 +15,9 @@
 #include <string>
 #include <vector>
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 namespace app {
 namespace {
 
@@ -115,16 +118,34 @@ public:
             }
         }
 
-        std::ofstream output(path, std::ios::trunc);
-        if (!output) {
-            error = "could not open file for writing";
-            return false;
+        // Atomic, private write: a crash or power loss must not leave a
+        // truncated settings file (it carries PIN material), and the file is
+        // 0600 because of that PIN hash/salt.
+        const std::string temp = path + ".tmp." + std::to_string(static_cast<long long>(::getpid()));
+        {
+            std::ofstream output(temp, std::ios::trunc);
+            if (!output) {
+                error = "could not open file for writing";
+                return false;
+            }
+            for (const auto& line : lines_) {
+                output << line << '\n';
+            }
+            output.close();
+            if (!output) {
+                error = "failed while writing file";
+                std::error_code remove_error;
+                std::filesystem::remove(temp, remove_error);
+                return false;
+            }
         }
-        for (const auto& line : lines_) {
-            output << line << '\n';
-        }
-        if (!output) {
-            error = "failed while writing file";
+        ::chmod(temp.c_str(), 0600);
+        std::error_code rename_error;
+        std::filesystem::rename(temp, config_path, rename_error);
+        if (rename_error) {
+            error = "could not replace settings file: " + rename_error.message();
+            std::error_code remove_error;
+            std::filesystem::remove(temp, remove_error);
             return false;
         }
         return true;

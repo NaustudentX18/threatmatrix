@@ -13,6 +13,7 @@
 #include "loot.h"
 #include "network.h"
 #include "theme.h"
+#include "wardrive_format.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -42,7 +43,8 @@ std::string iso_time() {
 
 } // namespace
 
-WardriveScreen::WardriveScreen(ModuleContext& context) : ModuleScreen(context) {}
+WardriveScreen::WardriveScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 WardriveScreen::~WardriveScreen() {
     stop_module();
@@ -68,9 +70,9 @@ void WardriveScreen::start_module() {
     if (status_label_) {
         lv_label_set_text(status_label_, ("Scanning " + interface_ + " ...").c_str());
     }
-    const std::string script =
-        "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; ip link set " + interface_ +
-        " up 2>/dev/null || true; timeout 30 iw dev " + interface_ + " scan 2>&1";
+    const std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; ip link set " +
+                               interface_ + " up 2>/dev/null || true; timeout 30 iw dev " + interface_ +
+                               " scan 2>&1";
     if (!runner_.start({"/bin/sh", "-c", script}, &WardriveScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start iw scan.");
     }
@@ -159,6 +161,16 @@ void WardriveScreen::finish() {
     }
     saved_path_ = platform::new_loot_path("wifi", "wardrive", ".csv");
     platform::write_loot_text(saved_path_, csv);
+    if (fix_.valid) {
+        const std::string wigle = model::format_wigle_csv(aps_, fix_, timestamp);
+        const std::string gpx = model::format_gpx(aps_, fix_, timestamp);
+        if (!wigle.empty()) {
+            platform::write_loot_text(platform::new_loot_path("wifi", "wardrive_wigle", ".csv"), wigle);
+        }
+        if (!gpx.empty()) {
+            platform::write_loot_text(platform::new_loot_path("wifi", "wardrive", ".gpx"), gpx);
+        }
+    }
     if (list_) {
         list_->clear();
         for (const auto& ap : aps_) {
@@ -173,7 +185,7 @@ void WardriveScreen::finish() {
     }
     if (status_label_) {
         const std::string status = std::to_string(aps_.size()) + " APs " +
-                                   (fix_.valid ? "GPS fix" : "untagged") + " (saved)";
+                                   (fix_.valid ? "GPS fix (CSV+WiGLE+GPX saved)" : "untagged (CSV saved)");
         lv_label_set_text(status_label_, status.c_str());
     }
 }

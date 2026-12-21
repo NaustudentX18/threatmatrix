@@ -6,9 +6,8 @@
 
 #include "sha256.h"
 
-#include <array>
-#include <cstdint>
 #include <cstdio>
+#include <fstream>
 
 namespace model {
 namespace {
@@ -27,37 +26,67 @@ uint32_t rotr(uint32_t value, uint32_t bits) {
     return (value >> bits) | (value << (32 - bits));
 }
 
-} // namespace
+class Sha256 {
+public:
+    void update(const uint8_t* data, std::size_t length) {
+        total_bytes_ += length;
+        while (length > 0) {
+            const std::size_t space = 64 - buffer_size_;
+            const std::size_t take = length < space ? length : space;
+            for (std::size_t i = 0; i < take; ++i) {
+                buffer_[buffer_size_ + i] = data[i];
+            }
+            buffer_size_ += take;
+            data += take;
+            length -= take;
+            if (buffer_size_ == 64) {
+                compress(buffer_.data());
+                buffer_size_ = 0;
+            }
+        }
+    }
 
-std::string sha256_hex(const std::string& input) {
-    std::array<uint32_t, 8> hash = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-    std::string message = input;
-    const uint64_t bit_length = static_cast<uint64_t>(input.size()) * 8;
-    message.push_back(static_cast<char>(0x80));
-    while (message.size() % 64 != 56) {
-        message.push_back('\0');
+    std::string finish() {
+        const uint64_t bit_length = total_bytes_ * 8;
+        buffer_[buffer_size_++] = 0x80;
+        if (buffer_size_ > 56) {
+            while (buffer_size_ < 64) {
+                buffer_[buffer_size_++] = 0;
+            }
+            compress(buffer_.data());
+            buffer_size_ = 0;
+        }
+        while (buffer_size_ < 56) {
+            buffer_[buffer_size_++] = 0;
+        }
+        for (int shift = 56; shift >= 0; shift -= 8) {
+            buffer_[buffer_size_++] = static_cast<uint8_t>((bit_length >> shift) & 0xff);
+        }
+        compress(buffer_.data());
+
+        char hex[65]{};
+        for (std::size_t i = 0; i < 8; ++i) {
+            std::snprintf(hex + i * 8, 9, "%08x", hash_[i]);
+        }
+        return hex;
     }
-    for (int shift = 56; shift >= 0; shift -= 8) {
-        message.push_back(static_cast<char>((bit_length >> shift) & 0xff));
-    }
-    for (std::size_t chunk = 0; chunk < message.size(); chunk += 64) {
+
+private:
+    void compress(const uint8_t* chunk) {
         std::array<uint32_t, 64> w{};
-        for (int i = 0; i < 16; ++i) {
-            const auto offset = chunk + static_cast<std::size_t>(i) * 4;
-            w[static_cast<std::size_t>(i)] =
-                (static_cast<uint32_t>(static_cast<uint8_t>(message[offset])) << 24) |
-                (static_cast<uint32_t>(static_cast<uint8_t>(message[offset + 1])) << 16) |
-                (static_cast<uint32_t>(static_cast<uint8_t>(message[offset + 2])) << 8) |
-                static_cast<uint32_t>(static_cast<uint8_t>(message[offset + 3]));
+        for (std::size_t i = 0; i < 16; ++i) {
+            const std::size_t offset = i * 4;
+            w[i] = (static_cast<uint32_t>(chunk[offset]) << 24) |
+                   (static_cast<uint32_t>(chunk[offset + 1]) << 16) |
+                   (static_cast<uint32_t>(chunk[offset + 2]) << 8) | static_cast<uint32_t>(chunk[offset + 3]);
         }
         for (std::size_t i = 16; i < 64; ++i) {
             const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
             const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
-        uint32_t a = hash[0], b = hash[1], c = hash[2], d = hash[3];
-        uint32_t e = hash[4], f = hash[5], g = hash[6], h = hash[7];
+        uint32_t a = hash_[0], b = hash_[1], c = hash_[2], d = hash_[3];
+        uint32_t e = hash_[4], f = hash_[5], g = hash_[6], h = hash_[7];
         for (std::size_t i = 0; i < 64; ++i) {
             const uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
             const uint32_t ch = (e & f) ^ (~e & g);
@@ -74,20 +103,46 @@ std::string sha256_hex(const std::string& input) {
             b = a;
             a = temp1 + temp2;
         }
-        hash[0] += a;
-        hash[1] += b;
-        hash[2] += c;
-        hash[3] += d;
-        hash[4] += e;
-        hash[5] += f;
-        hash[6] += g;
-        hash[7] += h;
+        hash_[0] += a;
+        hash_[1] += b;
+        hash_[2] += c;
+        hash_[3] += d;
+        hash_[4] += e;
+        hash_[5] += f;
+        hash_[6] += g;
+        hash_[7] += h;
     }
-    char buffer[65]{};
-    for (std::size_t i = 0; i < 8; ++i) {
-        std::snprintf(buffer + i * 8, 9, "%08x", hash[i]);
+
+    std::array<uint32_t, 8> hash_ = {
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    std::array<uint8_t, 64> buffer_{};
+    std::size_t buffer_size_{0};
+    uint64_t total_bytes_{0};
+};
+
+} // namespace
+
+std::string sha256_hex(const std::string& input) {
+    Sha256 hasher;
+    hasher.update(reinterpret_cast<const uint8_t*>(input.data()), input.size());
+    return hasher.finish();
+}
+
+std::string sha256_file_hex(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        return {};
     }
-    return buffer;
+    Sha256 hasher;
+    std::array<char, 64 * 1024> buffer{};
+    while (file) {
+        file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const std::streamsize got = file.gcount();
+        if (got > 0) {
+            hasher.update(reinterpret_cast<const uint8_t*>(buffer.data()), static_cast<std::size_t>(got));
+        }
+    }
+    return hasher.finish();
 }
 
 } // namespace model

@@ -55,4 +55,9 @@ void attack_restore(const std::string& attack_iface);
 // Restore an AP interface to managed mode without touching other interfaces.
 void cleanup_ap(const std::string& iface);
 
+// Startup recovery: if a previous run died while the dedicated radio was in
+// monitor mode, remove the orphaned monitor VIF and restore managed mode.
+// Never touches the uplink radio. Safe to call when nothing was switched.
+void recover_stale_radio_state();
+
 } // namespace platform

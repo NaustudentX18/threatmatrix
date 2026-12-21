@@ -237,13 +237,35 @@ attack() {
     fi
 }
 cleanup_jobs() {
-    echo "== Stopping leftover capture/AP processes =="
-    for p in airodump-ng aireplay-ng tcpdump tshark hostapd dnsmasq; do
-        if pgrep -x "$p" >/dev/null 2>&1; then
-            pkill -x "$p" 2>/dev/null || true
-            echo "stopped $p"
+    echo "== Stopping recorded Threat Matrix jobs =="
+    uid="${SUDO_UID:-$(id -u)}"
+    home="$(getent passwd "$uid" 2>/dev/null | cut -d: -f6)"
+    [ -n "$home" ] || home="$HOME"
+    jdir="$home/.local/share/threatmatrix/jobs"
+    stopped=0
+    for f in "$jdir"/*.job; do
+        [ -e "$f" ] || continue
+        pid=$(sed -n 's/^pid=//p' "$f" | head -1)
+        start=$(sed -n 's/^starttime=//p' "$f" | head -1)
+        case "$pid" in
+            ''|*[!0-9]*) rm -f "$f"; continue ;;
+        esac
+        if [ ! -r "/proc/$pid/stat" ]; then
+            rm -f "$f"
+            continue
         fi
+        cur=$(awk '{ s=$0; sub(/^.*\) /,"",s); n=split(s,a," "); print a[20] }' "/proc/$pid/stat" 2>/dev/null)
+        if [ -n "$start" ] && [ "$cur" = "$start" ]; then
+            kill -s TERM -- "-$pid" 2>/dev/null || kill -s TERM "$pid" 2>/dev/null || true
+            sleep 0.3
+            kill -s KILL -- "-$pid" 2>/dev/null || kill -s KILL "$pid" 2>/dev/null || true
+            echo "stopped pid $pid"
+            stopped=$((stopped+1))
+        fi
+        rm -f "$f"
     done
+    [ "$stopped" -gt 0 ] || echo "no tracked jobs running"
+    monitor_off >/dev/null 2>&1 || true
     echo "Cleanup done"
 }
 

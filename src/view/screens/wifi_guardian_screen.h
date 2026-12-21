@@ -9,14 +9,17 @@
 #include "module_screen.h"
 #include "process_runner.h"
 
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 namespace view::widgets {
 class BarChartWidget;
 class FocusList;
-}
+class Toast;
+} // namespace view::widgets
 
 namespace screen {
 
@@ -24,22 +27,24 @@ namespace screen {
 // frames in monitor mode through tshark, groups alerts by source and target
 // BSSID, and saves incident rows to CSV in loot. Passive: transmits nothing.
 class WifiGuardianScreen : public ModuleScreen {
-  public:
+public:
     explicit WifiGuardianScreen(ModuleContext& context);
     ~WifiGuardianScreen() override;
 
-  protected:
+protected:
     void start_module() override;
     void stop_module() override;
     void build_module(lv_obj_t* module_area) override;
 
-  private:
+private:
     struct AlertSource {
         std::string source;
         std::string bssid;
         int32_t deauth{0};
         int32_t disassoc{0};
         int32_t rssi{0};
+        int32_t rate{0};
+        bool flood{false};
     };
     enum class Phase { Idle, Setup, Capture };
     void on_output(const std::string& text, bool exited);
@@ -63,8 +68,11 @@ class WifiGuardianScreen : public ModuleScreen {
     int32_t total_deauth_{0};
     int32_t total_disassoc_{0};
     std::vector<AlertSource> alerts_;
+    std::map<std::string, int32_t> previous_totals_;
+    std::set<std::string> flood_notified_;
     std::unique_ptr<view::widgets::FocusList> list_;
     std::unique_ptr<view::widgets::BarChartWidget> chart_;
+    std::unique_ptr<view::widgets::Toast> toast_;
     lv_obj_t* status_label_{nullptr};
 };
 

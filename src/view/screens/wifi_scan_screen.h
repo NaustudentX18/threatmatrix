@@ -24,17 +24,17 @@ namespace screen {
 // SSID/BSSID/channel/signal/security fields into a selectable list, shows a
 // detail view on Enter, and writes CSV + JSONL into the loot root.
 class WifiScanScreen : public ModuleScreen {
-  public:
+public:
     explicit WifiScanScreen(ModuleContext& context);
     ~WifiScanScreen() override;
 
-  protected:
+protected:
     void start_module() override;
     void stop_module() override;
     void build_module(lv_obj_t* module_area) override;
     bool handle_back() override;
 
-  private:
+private:
     void on_output(const std::string& text, bool exited);
     static void on_output_trampoline(void* owner, const std::string& text, bool exited);
     void populate();
@@ -45,6 +45,7 @@ class WifiScanScreen : public ModuleScreen {
     std::string interface_;
     std::string output_;
     std::vector<model::ApInfo> aps_;
+    std::vector<model::EvilTwinFinding> twins_;
     std::unique_ptr<view::widgets::FocusList> list_;
     lv_obj_t* status_label_{nullptr};
     lv_obj_t* detail_label_{nullptr};

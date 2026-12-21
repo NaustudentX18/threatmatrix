@@ -7,6 +7,7 @@
 #include "root_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "module_registry.h"
 
 #include <string>
@@ -35,22 +36,22 @@ void RootScreen::build_content(lv_obj_t* content) {
     for (std::size_t i = 0; i < categories.size(); ++i) {
         const auto& category = categories[i];
         if (i == 0) {
-            list_->add_header("RADIOS & RECON");
+            list_->add_header(app::i18n::tr("RADIOS & RECON"));
         }
         else if (!tools_header && category.id == "hardware") {
-            list_->add_header("TOOLS & HARDWARE");
+            list_->add_header(app::i18n::tr("TOOLS & HARDWARE"));
             tools_header = true;
         }
-        const std::string count =
-            std::to_string(category.modules.size()) + (category.modules.size() == 1 ? " tool" : " tools");
-        list_->add_row(category.title, count, true, category.glyph);
+        const std::string count = std::to_string(category.modules.size()) + " " +
+                                  app::i18n::tr(category.modules.size() == 1 ? "tool" : "tools");
+        list_->add_row(app::i18n::tr(category.title), count, true, category.glyph);
         actions_.push_back(Action{false, i});
     }
 
-    list_->add_header("SYSTEM");
+    list_->add_header(app::i18n::tr("SYSTEM"));
     const auto& entries = model::shell_entries();
     for (std::size_t i = 0; i < entries.size(); ++i) {
-        list_->add_row(entries[i].title, "", true, entries[i].glyph);
+        list_->add_row(app::i18n::tr(entries[i].title), "", true, entries[i].glyph);
         actions_.push_back(Action{true, i});
     }
 

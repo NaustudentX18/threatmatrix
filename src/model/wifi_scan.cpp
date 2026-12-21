@@ -27,8 +27,9 @@ std::string_view strip(const std::string& line) {
 
 std::string lower(std::string_view text) {
     std::string out(text);
-    std::transform(out.begin(), out.end(), out.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
     return out;
 }
 
@@ -51,7 +52,6 @@ bool parse_number(const std::string& text, int32_t* out, bool allow_fraction) {
     }
     return false;
 }
-
 
 bool is_mac_like(std::string_view text) {
     if (text.size() != 17) {
@@ -143,8 +143,8 @@ std::vector<ApInfo> parse_iw_scan(const std::string& output) {
     size_t pos = 0;
     while (pos <= output.size()) {
         const size_t newline = output.find('\n', pos);
-        std::string line = (newline == std::string::npos) ? output.substr(pos)
-                                                          : output.substr(pos, newline - pos);
+        std::string line =
+            (newline == std::string::npos) ? output.substr(pos) : output.substr(pos, newline - pos);
         const std::string_view trimmed = strip(line);
         const bool is_last = (newline == std::string::npos);
 
@@ -204,14 +204,12 @@ std::vector<ApInfo> parse_iw_scan(const std::string& output) {
             else if (trimmed.rfind("WPA:", 0) == 0) {
                 seen_wpa = true;
             }
-            else if (trimmed.rfind("Authentication suites:", 0) == 0 ||
-                     trimmed.rfind("AKM:", 0) == 0) {
+            else if (trimmed.rfind("Authentication suites:", 0) == 0 || trimmed.rfind("AKM:", 0) == 0) {
                 const std::string suites = lower(trimmed);
                 if (suites.find("sae") != std::string::npos) {
                     seen_sae = true;
                 }
-                if (suites.find("psk") != std::string::npos ||
-                    suites.find("802.1x") != std::string::npos) {
+                if (suites.find("psk") != std::string::npos || suites.find("802.1x") != std::string::npos) {
                     seen_psk = true;
                 }
             }
@@ -227,6 +225,29 @@ std::vector<ApInfo> parse_iw_scan(const std::string& output) {
     }
     flush();
     return result;
+}
+
+std::vector<EvilTwinFinding> detect_evil_twins(const std::vector<ApInfo>& aps) {
+    std::vector<EvilTwinFinding> findings;
+    for (const auto& candidate : aps) {
+        if (candidate.ssid.empty() || candidate.security != "Open") {
+            continue;
+        }
+        const ApInfo* secured = nullptr;
+        for (const auto& other : aps) {
+            if (other.bssid == candidate.bssid || other.ssid != candidate.ssid || other.security == "Open") {
+                continue;
+            }
+            if (secured == nullptr || other.signal_dbm > secured->signal_dbm) {
+                secured = &other;
+            }
+        }
+        if (secured != nullptr) {
+            findings.push_back(EvilTwinFinding{
+                candidate.ssid, candidate.bssid, secured->bssid, candidate.signal_dbm, secured->signal_dbm});
+        }
+    }
+    return findings;
 }
 
 } // namespace model

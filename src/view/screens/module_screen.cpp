@@ -7,6 +7,7 @@
 #include "module_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 #include "capabilities.h"
 #include "theme.h"
@@ -167,7 +168,8 @@ void ModuleScreen::render_state() {
 
     lv_obj_remove_flag(status_box_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(module_area_, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(status_title_, state_title(state_));
+    const std::string state_text = app::i18n::tr(state_title(state_));
+    lv_label_set_text(status_title_, state_text.c_str());
     lv_label_set_text(status_detail_, detail_.c_str());
 
     if (state_ == State::Confirming) {
@@ -191,7 +193,9 @@ void ModuleScreen::show_confirmation() {
         lv_obj_add_flag(confirm_row_, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(confirm_row_, LV_OBJ_FLAG_SCROLLABLE);
         reactive::bind_theme(confirm_row_, view_model().dark_mode_subject(), reactive::ThemeRole::Button);
-        reactive::bind_theme_focus_border(confirm_row_, view_model().dark_mode_subject(), view_model().accent_subject(),
+        reactive::bind_theme_focus_border(confirm_row_,
+                                          view_model().dark_mode_subject(),
+                                          view_model().accent_subject(),
                                           reactive::ThemeRole::Button);
         lv_obj_set_style_border_width(confirm_row_, 2, LV_STATE_FOCUSED);
         lv_obj_add_event_cb(confirm_row_, confirm_clicked_cb, LV_EVENT_CLICKED, this);

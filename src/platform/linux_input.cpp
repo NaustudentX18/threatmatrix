@@ -16,12 +16,14 @@
 #endif
 
 #if !USE_DESKTOP
+#include <algorithm>
 #include <cerrno>
 #include <dirent.h>
 #include <fcntl.h>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <vector>
 #endif
 
 #ifndef APP_KEY_INPUT_DEVICE
@@ -47,8 +49,13 @@ GlobalKeyListener global_key_listener = nullptr;
 void* global_key_listener_user_data = nullptr;
 
 constexpr uint32_t kLongPressMs = 700;
+lv_group_t* active_keypad_group = nullptr;
 
 #if !USE_DESKTOP
+std::vector<std::string> opened_keypad_paths;
+lv_display_t* input_display = nullptr;
+lv_timer_t* keypad_rescan_timer = nullptr;
+
 struct EvdevKeypad {
     int fd{-1};
     lv_indev_state_t state{LV_INDEV_STATE_RELEASED};
@@ -341,6 +348,10 @@ void bind_to_default_group(lv_indev_t* indev) {
     if (!indev) {
         return;
     }
+    if (active_keypad_group) {
+        lv_indev_set_group(indev, active_keypad_group);
+        return;
+    }
     if (!lv_group_get_default()) {
         lv_group_set_default(lv_group_create());
     }
@@ -350,17 +361,21 @@ void bind_to_default_group(lv_indev_t* indev) {
 void discover_keypads(lv_display_t* display) {
     const char* configured_device = APP_KEY_INPUT_DEVICE;
     if (configured_device[0] != '\0') {
-        auto* indev = try_create_keypad(configured_device);
-        if (indev) {
-            lv_indev_set_display(indev, display);
-            bind_to_default_group(indev);
+        const std::string configured(configured_device);
+        if (std::find(opened_keypad_paths.begin(), opened_keypad_paths.end(), configured) ==
+            opened_keypad_paths.end()) {
+            auto* indev = try_create_keypad(configured_device);
+            if (indev) {
+                opened_keypad_paths.push_back(configured);
+                lv_indev_set_display(indev, display);
+                bind_to_default_group(indev);
+            }
         }
         return;
     }
 
     auto* dir = opendir("/dev/input");
     if (!dir) {
-        LV_LOG_WARN("failed to open /dev/input: %s", strerror(errno));
         return;
     }
 
@@ -371,14 +386,25 @@ void discover_keypads(lv_display_t* display) {
 
         std::string path = "/dev/input/";
         path += entry->d_name;
+        if (std::find(opened_keypad_paths.begin(), opened_keypad_paths.end(), path) !=
+            opened_keypad_paths.end()) {
+            continue;
+        }
         auto* indev = try_create_keypad(path.c_str());
         if (indev) {
+            opened_keypad_paths.push_back(path);
             lv_indev_set_display(indev, display);
             bind_to_default_group(indev);
         }
     }
 
     closedir(dir);
+}
+
+void keypad_rescan_cb(lv_timer_t*) {
+    if (input_display != nullptr) {
+        discover_keypads(input_display);
+    }
 }
 #endif
 
@@ -564,13 +590,20 @@ uint32_t map_key_code(uint16_t linux_key_code, bool text_entry_focused) {
 
 void init_key_input(lv_display_t* display) {
 #if !USE_DESKTOP
+    input_display = display;
     discover_keypads(display);
+    // Hotplug: the WebUI keypad and a re-plugged USB keyboard create new evdev
+    // nodes at runtime; rescan so they are picked up without restarting.
+    if (keypad_rescan_timer == nullptr) {
+        keypad_rescan_timer = lv_timer_create(keypad_rescan_cb, 1500, nullptr);
+    }
 #else
     LV_UNUSED(display);
 #endif
 }
 
 void set_active_group(lv_group_t* group) {
+    active_keypad_group = group;
     // lv_indev_set_group only applies to keypad and encoder devices, so a
     // pointer device is left alone.
     for (lv_indev_t* indev = lv_indev_get_next(nullptr); indev != nullptr; indev = lv_indev_get_next(indev)) {

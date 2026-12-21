@@ -182,3 +182,62 @@ lock/stealth, i18n, reporting/automation, packet-filter capture presets.
   - All radios ON/OFF, Wi-Fi adapter ON/OFF/reset, Monitor ON/OFF, Uplink ON/OFF, Wi-Fi rfkill ON/OFF, Bluetooth ON/OFF, cleanup jobs, radios status.
   - Tested live via SSH: wifi-adapter-off/on, monitor-on/off (wlan1 restore managed), bt-off/on (rfkill state verified), status; UI `Radios status` verified with screenshot. `all-off`/`uplink-off` intentionally not run over SSH (would drop the management link); syntax checked with `sh -n`.
 - Host tests: 90/90 pass. Installed package sha256: `25a73abeb39b07d33955771b60ef9e8a6d9b3bd9e883bb920151422ff60ae52b`; APPLaunch.service active; wlan1 managed.
+
+## 2026-12-21 — Phase 0/1 build pass: probes, cleanup, BLE advert decode, loot manifest
+
+Host: **109 tests, 0 failed**. Cross Release build + `cpack --preset cp0-cross-deb` OK.
+Installed package: `dist/threatmatrix_0.1.0_rev1_arm64.deb`
+(2,438,814 B, md5 `750899d4c57c00d5ab4b94aee2246ef0`,
+sha256 `b83febebaa6c4051556a97e9123d5974adc4d32fa4a286097a354fc1d029a03e`);
+`/usr/bin/threatmatrix` sha256
+`29ccabfc6a768b1afd05dc38b71f1fcd5599f47d0444035e241f6da5d919fbd1`.
+APPLaunch user service active before and after (restarted with
+`systemctl --user restart APPLaunch.service`).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Startup recovery | PASS — pre-existing `wlan1` monitor VIF from an older run restored to managed on launch | `iw dev` before/after; app log |
+| Per-radio capability probe + Wi-Fi scan | PASS — `WifiMonitor` gated via dedicated `wlan1` PHY (`phy3` after driver reload) and `Scan networks` produced 21 APs, CSV+JSONL loot | `docs/evidence/2026-12-21/fb_wifiscan.png`, loot files |
+| Loot manifest chain of custody | PASS — `manifest.jsonl` entries carry UTC ts, relative path, bytes and SHA-256 matching written CSV/JSONL | device `loot/manifest.jsonl` |
+| Radio Test tool | PASS — `System > Radio test` ran on device and printed memory, radio and `injection marker: not verified` | `docs/evidence/2026-12-21/fb_radiotest.png` |
+| BLE D-Bus scan + AD decode | PASS — 13 devices, 12 s scan, CSV/JSONL with `beacon_type`/`tracker`/`advert_hex` (Apple, Microsoft, Samsung, FindMy) | `docs/evidence/2026-12-21/fb_ble.png`, loot CSV |
+| Recorded-job cleanup | PASS — `radio-ctl.sh cleanup-jobs` killed a tracked `setsid sleep` by matching PID + `/proc` starttime and left radios managed | live SSH run |
+| Injection marker honesty | PASS — no marker present; old/unbound markers are rejected by `injection_marker_matches` | unit tests + Radio test output |
+
+Driver note: `iw dev wlan1 scan` returned EPERM even as root while `wlan0`
+scanned. `sudo modprobe -r 8821au && sudo modprobe 8821au` restored wlan1; the
+reloaded adapter came up as new `phy3` (PHY index is resolved dynamically from
+sysfs, never hard-coded). Uinput-driven UI verification stopped APPLaunch while
+the app held `/dev/fb0`, then restarted APPLaunch afterwards.
+
+## 2026-12-21 — 0.2.0 release pass (36 tools network / 9 BLE / i18n / LAN guard)
+
+Host: **116 tests, 0 failed**. Cross workflow `cp0-cross-package` built
+`dist/threatmatrix_0.2.0_rev1_arm64.deb` (2,601,508 B, md5
+`41af3dfc573ef797bef9d3c6f7304267`, sha256
+`14df0216124aba34bf33fa721ab51ddc8495221d0dc0376d9c3c4b70bed40945`);
+packaged `/usr/bin/threatmatrix` sha256
+`9c94a47f9f96dffc893450a8fa1694229b356b20947987fc7197a3cd13e264d3`,
+stripped. Installed on FogoPuter as `threatmatrix 0.2.0-rev1`; APPLaunch user service
+was stopped while direct app runs held `/dev/fb0` and restarted afterwards
+(active, no threatmatrix process left running).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Root catalog after upgrade | PASS — categories show updated counts (Wi-Fi 17, Bluetooth 9, Network 36, Signal 1) | `docs/evidence/2026-12-21/fb_root_020.png` |
+| i18n live switch + CJK fonts | PASS — Settings > Language cycled System → English → 日本語 → 简体中文; shell rebuilt with Japanese/Chinese labels and glyphs rendered on panel | `fb_ja_020.png`, `fb_zh_020.png` |
+| BLE Scanner (0.2.0) | PASS — 15 devices scanned and saved to loot | `fb_ble_scan_020.png` |
+| BLE GATT | PASS gate/flow — authorized-use screen shown, 6 s scan listed 20 devices; enumerating a nearby non-connectable device showed honest `BlueZ could not discover <addr>` result (no crash). Helper fix: discover via `bluetoothctl --timeout ... connect` when btmgmt-only targets lack BlueZ Device1 objects. | `fb_ble_gatt_confirm_020.png`, `fb_ble_gatt_result_020.png` |
+| BLE active suite | PASS — BlueZ `RegisterAdvertisement` accepted beacon advert; status showed `ADV active mode=beacon payload=...`; ESC stopped cleanly. Fixed dbus-python private bus + GLib main loop pumping. | `fb_ble_active_020.png` |
+| LAN guard | PASS — baseline armed with 3 ARP entries (`192.168.4.1`, .219, .30) and listed with MACs | `fb_lan_guard_020.png` |
+| Signal Matrix focus | PASS — ENTER hid top labels and rebuilt larger RSSI/spectrum/waterfall plots with 2.4/5 GHz channel axis label; ENTER exits focus | `fb_matrix_focus_020.png` |
+| Radio test | PASS — 9/14 capabilities available (adds Network uplink capability); loot root writable | `fb_radio_020.png` |
+| Wi-Fi scan | PASS — 20 APs parsed on wlan1 and saved to loot | `fb_wifi_scan_020.png` |
+| Network helper scripts (direct) | PASS — SSDP M-SEARCH, LLMNR query, default-creds gateway probe, structured nmap XML/JSON (`192.168.4.1` host, `80/tcp http open`) | live SSH output; `NMAP_JSON` line |
+| Device cleanup | PASS — app and uinput stopped; APPLaunch restarted active; wlan0/wlan1 remain up/managed; package `0.2.0-rev1` | `systemctl --user is-active APPLaunch.service` |
+
+Not exercised on hardware in this pass (honest gates/tool absence): Kismet
+capture (kismet not confirmed installed), IR/LoRa/GPS/BadUSB/I2C/SPI/GPIO
+writes (absent peripherals), and GATT read/write/notify against a real
+connectable peripheral (no suitable target answered). These paths remain
+capability-gated and show unavailable or tool errors rather than fake output.

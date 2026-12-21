@@ -7,6 +7,7 @@
 #include "category_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 #include "capabilities.h"
 #include "module_registry.h"
@@ -60,7 +61,7 @@ void CategoryScreen::build_content(lv_obj_t* content) {
     lv_obj_set_width(filter_ta_, LV_PCT(100));
     lv_obj_set_height(filter_ta_, 28);
     lv_textarea_set_one_line(filter_ta_, true);
-    lv_textarea_set_placeholder_text(filter_ta_, "filter");
+    lv_textarea_set_placeholder_text(filter_ta_, app::i18n::tr("filter").c_str());
     // The default theme's vertical padding exceeds the 28 px row once the
     // one-line font is laid out, which clips the typed filter text away.
     const lv_font_t* filter_font = assets().load_standard_font(12, app::StandardFontWeight::Regular);
@@ -109,7 +110,8 @@ void CategoryScreen::rebuild_list() {
             continue;
         }
         const GateTag tag = gate_tag(module);
-        const int32_t row = list_->add_row(module.title, tag.text, true, module.glyph);
+        const std::string tag_text = app::i18n::tr(tag.text);
+        const int32_t row = list_->add_row(app::i18n::tr(module.title), tag_text, true, module.glyph);
         list_->set_row_value_tone(row, tag.tone);
         row_module_index_.push_back(i);
     }

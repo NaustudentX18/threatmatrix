@@ -7,6 +7,7 @@
 #include "navbar.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 #include "theme.h"
 
@@ -75,7 +76,8 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
     for (const auto& hint : hints_) {
         lv_point_t key_measure{};
         lv_text_get_size(&key_measure, hint.key.c_str(), key_face, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        const int32_t key_width = std::max(1, std::min(static_cast<int32_t>(key_measure.x) + 2, item_width * 2 / 3));
+        const int32_t key_width =
+            std::max(1, std::min(static_cast<int32_t>(key_measure.x) + 2, item_width * 2 / 3));
         const int32_t chip_width = std::min(key_width + 4, std::max(item_width - kHintGap - 8, 1));
         const int32_t action_width = std::max(item_width - chip_width - kHintGap, 1);
         auto* item = lv_obj_create(hints_row_);
@@ -104,7 +106,8 @@ void NavBar::set_hints(std::vector<NavHint> hints) {
         ::reactive::bind_theme_accent_text(key, view_model_.accent_subject());
 
         auto* action = lv_label_create(item);
-        lv_label_set_text(action, hint.action.c_str());
+        const std::string action_text = app::i18n::tr(hint.action);
+        lv_label_set_text(action, action_text.c_str());
         lv_label_set_long_mode(action, LV_LABEL_LONG_DOT);
         lv_obj_set_size(action, action_width, lv_font_get_line_height(action_face));
         lv_obj_set_style_margin_left(action, kHintGap, 0);

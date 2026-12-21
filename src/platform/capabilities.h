@@ -29,9 +29,10 @@ enum class Capability {
     Gps,
     Touch,
     Serial,
+    Network,
 };
 
-constexpr std::size_t kCapabilityCount = 13;
+constexpr std::size_t kCapabilityCount = 14;
 
 struct CapabilityStatus {
     bool available{false};
@@ -73,8 +74,18 @@ bool binary_exists(const char* name);
 CapabilityStatus probe_capability(Capability capability);
 
 // Injection is only reported available after an explicit on-device
-// aireplay-ng --test success. These helpers persist that verified state.
-bool set_wifi_injection_verified(const std::string& detail);
+// aireplay-ng --test success. These helpers persist that verified state,
+// bound to the radio interface/PHY/MAC that passed the test so a different
+// adapter (or a swapped dongle) cannot inherit the result.
+std::string format_injection_marker(const std::string& iface,
+                                    const std::string& monitor_iface,
+                                    const std::string& phy,
+                                    const std::string& mac);
+bool injection_marker_matches(const std::string& marker,
+                              const std::string& iface,
+                              const std::string& phy,
+                              const std::string& mac);
+bool set_wifi_injection_verified(const std::string& iface, const std::string& monitor_iface);
 void clear_wifi_injection_verified();
 
 // Caches probe results. refresh() re-probes everything; status() probes on

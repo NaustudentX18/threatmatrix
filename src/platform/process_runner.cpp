@@ -7,6 +7,7 @@
 #include "process_runner.h"
 
 #include "executable.h"
+#include "job_state.h"
 
 #include <array>
 #include <cerrno>
@@ -34,8 +35,11 @@ ProcessRunner::~ProcessRunner() {
     stop();
 }
 
-bool ProcessRunner::start(const std::vector<std::string>& argv, UpdateCallback on_update, void* owner,
-                          const std::string& stdin_payload, bool as_root) {
+bool ProcessRunner::start(const std::vector<std::string>& argv,
+                          UpdateCallback on_update,
+                          void* owner,
+                          const std::string& stdin_payload,
+                          bool as_root) {
     if (running_ || argv.empty() || !on_update) {
         return false;
     }
@@ -147,6 +151,7 @@ bool ProcessRunner::start(const std::vector<std::string>& argv, UpdateCallback o
     on_update_ = on_update;
     owner_ = owner;
     running_ = true;
+    record_job(pid, argv.front());
 
     reader_thread_ = std::thread(&ProcessRunner::reader_thread_main, this);
     poll_timer_ = lv_timer_create(poll_timer_cb, kPollPeriodMs, this);
@@ -219,7 +224,9 @@ void ProcessRunner::reader_thread_main() {
     read_fd_ = -1;
 
     int status = 0;
-    waitpid(child_pid_.load(), &status, 0);
+    const pid_t waited_pid = child_pid_.load();
+    waitpid(waited_pid, &status, 0);
+    forget_job(waited_pid);
     child_pid_ = -1;
     running_ = false;
 

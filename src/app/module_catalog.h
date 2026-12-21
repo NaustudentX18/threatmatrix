@@ -22,6 +22,7 @@ const std::vector<ModuleDescriptor>& signal();
 const std::vector<ModuleDescriptor>& hardware();
 const std::vector<ModuleDescriptor>& system();
 const std::vector<ModuleDescriptor>& controls();
+const std::vector<ModuleDescriptor>& workflow();
 
 } // namespace catalog
 } // namespace model

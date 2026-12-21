@@ -6,7 +6,9 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace platform {
 
@@ -24,8 +26,7 @@ std::string ensure_loot_dir(const std::string& category);
 std::string new_loot_prefix(const std::string& category, const std::string& name);
 
 // Convenience: prefix + extension, e.g. new_loot_prefix("wifi","scan") + ".csv".
-std::string new_loot_path(const std::string& category, const std::string& name,
-                          const std::string& extension);
+std::string new_loot_path(const std::string& category, const std::string& name, const std::string& extension);
 
 // Writes a file with 0600 permissions, creating parent directories. Returns
 // false and sets `error` (when non-null) on failure.
@@ -36,5 +37,20 @@ bool write_loot_text(const std::string& path, const std::string& content, std::s
 // destination is `dest`; the loot tree is copied under it as `threatmatrix-loot`.
 // Returns the destination directory on success, empty on failure.
 std::string export_loot(const std::string& dest);
+
+struct LootFile {
+    std::string path;
+    std::string relative;
+    std::uintmax_t bytes{0};
+};
+
+// Sorted regular files under the loot root.
+std::vector<LootFile> list_loot_files();
+
+// Deletes/renames a file inside the loot root. Paths outside the root and
+// protected metadata files (manifest.jsonl, timeline.jsonl, engagement.json)
+// are rejected. Both log a timeline event.
+bool delete_loot_file(const std::string& path, std::string* error = nullptr);
+bool rename_loot_file(const std::string& path, const std::string& new_name, std::string* error = nullptr);
 
 } // namespace platform

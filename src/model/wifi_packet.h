@@ -19,6 +19,10 @@ struct WifiTcpdumpLine {
     std::string bssid;
     std::string ssid;
     std::string summary;
+    // Canonical frame description token from tcpdump ("Beacon", "Probe
+    // Request", "DeAuthentication", "Data", "QoS Data", "ACK", ...). Empty
+    // when the frame type could not be recognised.
+    std::string subtype;
     int32_t rssi{0};
     int32_t channel{0};
     bool management{false};

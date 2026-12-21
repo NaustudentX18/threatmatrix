@@ -20,7 +20,7 @@
 namespace screen {
 namespace {
 
-constexpr uint32_t kFeedPeriodMs = 150;   // ~6.7 frames/s of spectrum + waterfall
+constexpr uint32_t kFeedPeriodMs = 150;    // ~6.7 frames/s of spectrum + waterfall
 constexpr uint32_t kIwPollPeriodMs = 1000; // 1 Hz RSSI sample
 constexpr std::size_t kMaxIwOutput = 4096;
 
@@ -55,7 +55,8 @@ std::string find_wireless_interface() {
 
 } // namespace
 
-MatrixScreen::MatrixScreen(ModuleContext& context) : ModuleScreen(context) {}
+MatrixScreen::MatrixScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 MatrixScreen::~MatrixScreen() {
     stop_module();
@@ -115,19 +116,107 @@ void MatrixScreen::build_module(lv_obj_t* module_area) {
     lv_obj_set_style_pad_hor(rf_label_, 4, 0);
     lv_obj_set_style_pad_ver(rf_label_, 1, 0);
 
-    rssi_chart_ = std::make_unique<view::widgets::RssiChart>(module_area, 312, 18, view_model().accent_subject());
-    rssi_chart_->build();
-    lv_obj_set_pos(rssi_chart_->root(), 4, 13);
+    module_area_ = module_area;
+    axis_label_ = lv_label_create(module_area);
+    lv_obj_set_width(axis_label_, 312);
+    lv_label_set_long_mode(axis_label_, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(axis_label_, face, 0);
+    reactive::bind_theme(axis_label_, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
-    spectrum_ = std::make_unique<view::widgets::SpectrumWidget>(module_area, 312, 31);
-    spectrum_->build();
-    lv_obj_set_pos(spectrum_->root(), 4, 33);
+    focus_target_ = lv_obj_create(module_area);
+    lv_obj_remove_style_all(focus_target_);
+    lv_obj_set_size(focus_target_, 1, 1);
+    lv_obj_set_pos(focus_target_, 0, 0);
+    lv_obj_add_flag(focus_target_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(focus_target_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(focus_target_, &MatrixScreen::key_cb, LV_EVENT_KEY, this);
+    add_focusable(focus_target_);
 
-    waterfall_ = std::make_unique<view::widgets::WaterfallWidget>(module_area, 312, 44);
-    waterfall_->build();
-    lv_obj_set_pos(waterfall_->root(), 4, 65);
-
+    apply_layout();
     refresh_rssi_label();
+    if (group()) {
+        lv_group_focus_obj(focus_target_);
+    }
+}
+
+void MatrixScreen::create_plot_widgets() {
+    if (!module_area_) {
+        return;
+    }
+    if (focus_mode_) {
+        rssi_chart_ =
+            std::make_unique<view::widgets::RssiChart>(module_area_, 320, 14, view_model().accent_subject());
+        rssi_chart_->build();
+        lv_obj_set_pos(rssi_chart_->root(), 0, 0);
+        spectrum_ = std::make_unique<view::widgets::SpectrumWidget>(module_area_, 320, 44);
+        spectrum_->build();
+        lv_obj_set_pos(spectrum_->root(), 0, 16);
+        waterfall_ = std::make_unique<view::widgets::WaterfallWidget>(module_area_, 320, 38);
+        waterfall_->build();
+        lv_obj_set_pos(waterfall_->root(), 0, 62);
+    }
+    else {
+        rssi_chart_ =
+            std::make_unique<view::widgets::RssiChart>(module_area_, 312, 16, view_model().accent_subject());
+        rssi_chart_->build();
+        lv_obj_set_pos(rssi_chart_->root(), 4, 13);
+        spectrum_ = std::make_unique<view::widgets::SpectrumWidget>(module_area_, 312, 28);
+        spectrum_->build();
+        lv_obj_set_pos(spectrum_->root(), 4, 31);
+        waterfall_ = std::make_unique<view::widgets::WaterfallWidget>(module_area_, 312, 38);
+        waterfall_->build();
+        lv_obj_set_pos(waterfall_->root(), 4, 61);
+    }
+}
+
+void MatrixScreen::key_cb(lv_event_t* event) {
+    auto* self = static_cast<MatrixScreen*>(lv_event_get_user_data(event));
+    if (!self) {
+        return;
+    }
+    const uint32_t key = lv_event_get_key(event);
+    if (key == LV_KEY_ENTER) {
+        self->toggle_focus();
+    }
+}
+
+void MatrixScreen::toggle_focus() {
+    focus_mode_ = !focus_mode_;
+    apply_layout();
+}
+
+void MatrixScreen::apply_layout() {
+    if (!module_area_) {
+        return;
+    }
+    rssi_chart_.reset();
+    spectrum_.reset();
+    waterfall_.reset();
+    create_plot_widgets();
+    if (focus_mode_) {
+        if (rssi_label_) {
+            lv_obj_add_flag(rssi_label_, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (rf_label_) {
+            lv_obj_add_flag(rf_label_, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (axis_label_) {
+            lv_obj_set_pos(axis_label_, 0, 100);
+            lv_label_set_text(axis_label_, "2.4G ch1-13 | 5G ch36-165  SYNTHETIC  ENTER exit focus");
+        }
+    }
+    else {
+        if (rssi_label_) {
+            lv_obj_remove_flag(rssi_label_, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (rf_label_) {
+            lv_obj_remove_flag(rf_label_, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (axis_label_) {
+            lv_obj_set_pos(axis_label_, 4, 100);
+            lv_label_set_text(axis_label_, "2.4G ch1-13 | 5G ch36-165  SYNTHETIC  ENTER focus");
+        }
+    }
 }
 
 void MatrixScreen::feed_timer_cb(lv_timer_t* timer) {

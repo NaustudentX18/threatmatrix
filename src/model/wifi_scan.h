@@ -31,4 +31,16 @@ int channel_for_freq(int32_t freq_mhz);
 // "BSS <mac>(...)" line; blocks without one are skipped.
 std::vector<ApInfo> parse_iw_scan(const std::string& output);
 
+// Suspicious duplicate SSID: an open AP advertising the same SSID as a
+// secured AP in range is a classic evil-twin/rogue-AP signature.
+struct EvilTwinFinding {
+    std::string ssid;
+    std::string suspicious_bssid;
+    std::string secured_bssid;
+    int32_t suspicious_signal_dbm{0};
+    int32_t secured_signal_dbm{0};
+};
+
+std::vector<EvilTwinFinding> detect_evil_twins(const std::vector<ApInfo>& aps);
+
 } // namespace model

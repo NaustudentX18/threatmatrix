@@ -17,7 +17,8 @@
 
 namespace screen {
 
-InjectionTestScreen::InjectionTestScreen(ModuleContext& context) : ModuleScreen(context) {}
+InjectionTestScreen::InjectionTestScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 InjectionTestScreen::~InjectionTestScreen() {
     stop_module();
@@ -42,7 +43,8 @@ void InjectionTestScreen::start_module() {
         lv_label_set_text(status_label_, ("Starting monitor on " + interface_ + " ...").c_str());
     }
     const std::string script = platform::monitor_start_script(interface_);
-    if (!runner_.start({"/bin/sh", "-c", script}, &InjectionTestScreen::on_output_trampoline, this, {}, true)) {
+    if (!runner_.start(
+            {"/bin/sh", "-c", script}, &InjectionTestScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start monitor setup.");
     }
 }
@@ -98,7 +100,8 @@ void InjectionTestScreen::on_output(const std::string& text, bool exited) {
         }
         phase_ = Phase::Test;
         if (status_label_) {
-            lv_label_set_text(status_label_, ("Testing injection on " + monitor_iface_ + " (12s)...").c_str());
+            lv_label_set_text(status_label_,
+                              ("Testing injection on " + monitor_iface_ + " (12s)...").c_str());
         }
         if (!runner_.start({"timeout", "12", "aireplay-ng", "--test", monitor_iface_},
                            &InjectionTestScreen::on_output_trampoline,
@@ -129,7 +132,7 @@ void InjectionTestScreen::finish_test() {
     const std::string path = platform::new_loot_path("wifi", "injection_test", ".txt");
     platform::write_loot_text(path, output_);
     if (ok) {
-        platform::set_wifi_injection_verified(interface_ + " " + monitor_iface_);
+        platform::set_wifi_injection_verified(interface_, monitor_iface_);
         platform::capability_monitor().invalidate();
         if (status_label_) {
             const std::string status = "Injection verified on " + interface_;

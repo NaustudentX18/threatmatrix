@@ -10,8 +10,8 @@ ls dist/threatmatrix_*_arm64.deb
 Inspect before shipping:
 
 ```sh
-dpkg-deb -I dist/threatmatrix_0.1.0_rev1_arm64.deb   # Package/Version/Architecture/Maintainer
-dpkg-deb -c dist/threatmatrix_0.1.0_rev1_arm64.deb   # file list
+dpkg-deb -I dist/threatmatrix_0.2.0_rev1_arm64.deb   # Package/Version/Architecture/Maintainer
+dpkg-deb -c dist/threatmatrix_0.2.0_rev1_arm64.deb   # file list
 ```
 
 ## What the package installs
@@ -66,9 +66,9 @@ Rules APPLaunch enforces:
 ## Install on the device
 
 ```sh
-scp dist/threatmatrix_0.1.0_rev1_arm64.deb pi@<device>:~
-ssh pi@<device> 'sudo apt install ./threatmatrix_0.1.0_rev1_arm64.deb'
-ssh pi@<device> 'sudo systemctl restart APPLaunch.service'
+scp dist/threatmatrix_0.2.0_rev1_arm64.deb fogo@<device>:~
+ssh fogo@<device> 'sudo apt install ./threatmatrix_0.2.0_rev1_arm64.deb'
+ssh fogo@<device> 'systemctl --user restart APPLaunch.service'
 ```
 
 `APPLaunch.service` is a **user** service on this device and it owns
@@ -90,7 +90,8 @@ systemctl --user restart APPLaunch.service  # after install / to reload entries
 
 ## Store submission
 
-Not part of this flow. `PUBLISH.md` tracks the store record; submission is only
-done on explicit request. Note that `store.share_code` and the four 320×170
-screenshots are still TODOs, and active wireless modules may be rejected in
-store review.
+Tracked in `PUBLISH.md`. Build 0.2.0 sets `store.share_code` to `TRMX` and
+stages four clean 320×170 device screenshots under `screenshot/device-*.png`.
+Submission uses `czdev publish --deb dist/threatmatrix_0.2.0_rev1_arm64.deb`
+after `prepublish_check.py` passes. Active wireless modules may still be
+questioned in store review; the `.deb` + GitHub release path is independent.

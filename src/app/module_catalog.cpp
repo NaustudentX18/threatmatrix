@@ -91,6 +91,7 @@ const std::vector<CategoryDescriptor>& module_catalog() {
         categories.push_back({"hardware", "Hardware I/O", catalog::hardware(), view::ICON_CHIP});
         categories.push_back({"system", "System", catalog::system(), view::ICON_TOOLBOX});
         categories.push_back({"controls", "Controls", catalog::controls(), view::ICON_POWER});
+        categories.push_back({"workflow", "Workflow", catalog::workflow(), view::ICON_SERVER});
 
         // User-provided scripts appear here without a rebuild.
         const std::vector<std::string> scripts = platform::scan_user_scripts(platform::user_scripts_dir());
@@ -99,8 +100,15 @@ const std::vector<CategoryDescriptor>& module_catalog() {
             modules.reserve(scripts.size());
             for (const auto& script : scripts) {
                 const std::string name = script_basename(script);
-                modules.push_back({name, name, "User script.", platform::Capability::Filesystem,
-                                   false, false, {script}, &screen::create_tool_module_screen, ""});
+                modules.push_back({name,
+                                   name,
+                                   "User script.",
+                                   platform::Capability::Filesystem,
+                                   false,
+                                   false,
+                                   {script},
+                                   &screen::create_tool_module_screen,
+                                   ""});
             }
             categories.push_back({"scripts", "User scripts", std::move(modules), view::ICON_SERVER});
         }
@@ -112,14 +120,26 @@ const std::vector<CategoryDescriptor>& module_catalog() {
 
 const std::vector<ShellEntry>& shell_entries() {
     static const std::vector<ShellEntry> entries = {
-        {"loot", "Loot", "Browse saved scan/capture files with preview.", &create_loot_shell_entry,
+        {"loot",
+         "Loot",
+         "Browse saved scan/capture files with preview.",
+         &create_loot_shell_entry,
          view::ICON_FILE_TEXT},
-        {"settings", "Settings", "Brightness, screen timeout, colour mode, rotation.", &create_settings_screen,
+        {"settings",
+         "Settings",
+         "Brightness, screen timeout, colour mode, rotation.",
+         &create_settings_screen,
          view::ICON_SETTINGS},
-        {"about", "About", "Version, attribution, armed modules, regulatory notice.", &create_about_screen,
+        {"about",
+         "About",
+         "Version, attribution, armed modules, regulatory notice.",
+         &create_about_screen,
          view::ICON_INFO_CIRCLE},
-        {"terminal", "Terminal", "Run shell commands in-session; a leading sudo runs them as root.",
-         &create_terminal_screen, view::ICON_TERMINAL},
+        {"terminal",
+         "Terminal",
+         "Run shell commands in-session; a leading sudo runs them as root.",
+         &create_terminal_screen,
+         view::ICON_TERMINAL},
     };
     return entries;
 }

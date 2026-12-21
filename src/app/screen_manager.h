@@ -23,15 +23,15 @@ namespace app {
 // false so the shell can show the exit hint.
 class ScreenManager : public screen::Navigator {
 public:
-    ScreenManager(viewmodel::BaseViewModel& view_model,
-                  AssetManager& assets,
-                  SettingsStore& settings);
+    ScreenManager(viewmodel::BaseViewModel& view_model, AssetManager& assets, SettingsStore& settings);
     ~ScreenManager() override;
 
     ScreenManager(const ScreenManager&) = delete;
     ScreenManager& operator=(const ScreenManager&) = delete;
 
     void start();
+    // Rebuilds the screen stack from the root (used after a language change).
+    void restart();
 
     void push_category(std::size_t category_index) override;
     void push_module(std::size_t category_index, std::size_t module_index) override;

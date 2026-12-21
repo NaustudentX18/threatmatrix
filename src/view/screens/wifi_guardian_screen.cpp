@@ -12,8 +12,10 @@
 #include "capabilities.h"
 #include "focus_list.h"
 #include "loot.h"
+#include "scheduler.h"
 #include "network.h"
 #include "theme.h"
+#include "toast.h"
 #include "ui_const.h"
 #include "wifi_monitor.h"
 #include "wifi_packet.h"
@@ -21,6 +23,7 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 namespace screen {
@@ -41,7 +44,8 @@ std::string csv_quote(const std::string& value) {
 
 } // namespace
 
-WifiGuardianScreen::WifiGuardianScreen(ModuleContext& context) : ModuleScreen(context) {}
+WifiGuardianScreen::WifiGuardianScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 WifiGuardianScreen::~WifiGuardianScreen() {
     stop_module();
@@ -49,7 +53,8 @@ WifiGuardianScreen::~WifiGuardianScreen() {
 
 void WifiGuardianScreen::start_module() {
     if (!platform::binary_exists("tcpdump") || !platform::binary_exists("airmon-ng")) {
-        set_state(State::Unavailable, "`tcpdump`/`airmon-ng` not installed (packages: tcpdump, aircrack-ng).");
+        set_state(State::Unavailable,
+                  "`tcpdump`/`airmon-ng` not installed (packages: tcpdump, aircrack-ng).");
         return;
     }
     interface_ = platform::pick_monitor_interface();
@@ -61,6 +66,8 @@ void WifiGuardianScreen::start_module() {
     stopped_ = false;
     phase_ = Phase::Idle;
     alerts_.clear();
+    previous_totals_.clear();
+    flood_notified_.clear();
     pending_line_.clear();
     signature_.clear();
     total_deauth_ = 0;
@@ -72,7 +79,8 @@ void WifiGuardianScreen::start_module() {
         lv_label_set_text(status_label_, ("Starting monitor on " + interface_ + " ...").c_str());
     }
     const std::string script = platform::monitor_start_script(interface_);
-    if (!runner_.start({"/bin/sh", "-c", script}, &WifiGuardianScreen::on_output_trampoline, this, {}, true)) {
+    if (!runner_.start(
+            {"/bin/sh", "-c", script}, &WifiGuardianScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start monitor setup.");
     }
 }
@@ -116,6 +124,9 @@ void WifiGuardianScreen::build_module(lv_obj_t* module_area) {
     list_->build();
     lv_obj_set_height(list_->root(), 68);
     lv_obj_align(list_->root(), LV_ALIGN_TOP_MID, 0, 38);
+
+    toast_ = std::make_unique<view::widgets::Toast>(root(), view_model(), assets());
+    toast_->build();
 }
 
 void WifiGuardianScreen::on_output_trampoline(void* owner, const std::string& text, bool exited) {
@@ -139,15 +150,30 @@ void WifiGuardianScreen::on_output(const std::string& text, bool exited) {
         plan_summary_ = platform::channel_plan_summary(monitor_iface_);
         phase_ = Phase::Capture;
         if (status_label_) {
-            lv_label_set_text(status_label_, ("Guardian watching " + monitor_iface_ + " (" + plan_summary_ + ") ...").c_str());
+            lv_label_set_text(
+                status_label_,
+                ("Guardian watching " + monitor_iface_ + " (" + plan_summary_ + ") ...").c_str());
         }
         hopper_.start({"/bin/sh", "-c", platform::channel_hop_script(monitor_iface_)},
                       &WifiGuardianScreen::on_output_trampoline,
                       this,
                       {},
                       true);
-        if (!runner_.start({"tcpdump", "-i", monitor_iface_, "-nn", "-l", "-e", "type", "mgt", "subtype",
-                            "deauth", "or", "type", "mgt", "subtype", "disassoc"},
+        if (!runner_.start({"tcpdump",
+                            "-i",
+                            monitor_iface_,
+                            "-nn",
+                            "-l",
+                            "-e",
+                            "type",
+                            "mgt",
+                            "subtype",
+                            "deauth",
+                            "or",
+                            "type",
+                            "mgt",
+                            "subtype",
+                            "disassoc"},
                            &WifiGuardianScreen::on_output_trampoline,
                            this,
                            {},
@@ -234,10 +260,32 @@ void WifiGuardianScreen::refresh_list() {
     if (phase_ != Phase::Capture || !list_) {
         return;
     }
+    // Per-second deauth/disassoc rate per source; >= 10 frames/s is a flood.
+    for (auto& alert : alerts_) {
+        const int32_t current = alert.deauth + alert.disassoc;
+        const std::string key = alert.source + "->" + alert.bssid;
+        const auto it = previous_totals_.find(key);
+        alert.rate = it != previous_totals_.end() ? std::max(0, current - it->second) : 0;
+        previous_totals_[key] = current;
+        if (alert.rate >= 10) {
+            alert.flood = true;
+            if (flood_notified_.insert(key).second) {
+                const std::string message = "Threat Matrix: deauth flood from " + alert.source + " to " +
+                                            alert.bssid + " (" + std::to_string(alert.rate) + "/s)";
+                std::thread([message] { platform::send_webhook(message); }).detach();
+                if (toast_) {
+                    toast_->show("Deauth flood " + alert.source + " " + std::to_string(alert.rate) + "/s",
+                                 view::widgets::ToastTone::Warning,
+                                 3000);
+                }
+            }
+        }
+    }
     std::ostringstream signature;
     signature << alerts_.size() << ":" << total_deauth_ << ":" << total_disassoc_;
     for (const auto& alert : alerts_) {
-        signature << alert.source << "=" << alert.deauth << "/" << alert.disassoc << ";";
+        signature << alert.source << "=" << alert.deauth << "/" << alert.disassoc << "/" << alert.flood
+                  << ";";
     }
     if (signature.str() != signature_) {
         signature_ = signature.str();
@@ -257,8 +305,13 @@ void WifiGuardianScreen::refresh_list() {
             std::ostringstream title;
             title << alert.source << " -> " << alert.bssid;
             std::ostringstream value;
-            value << "deauth " << alert.deauth << " disassoc " << alert.disassoc << " " << alert.rssi << "dBm";
-            list_->add_row(title.str(), value.str(), true, view::ICON_SHIELD);
+            value << "deauth " << alert.deauth << " disassoc " << alert.disassoc << " " << alert.rssi
+                  << "dBm";
+            if (alert.flood) {
+                value << " FLOOD " << alert.rate << "/s";
+            }
+            list_->add_row(
+                title.str(), value.str(), true, alert.flood ? view::ICON_LIGHTNING : view::ICON_SHIELD);
         }
         if (alerts_.empty()) {
             list_->add_row("No deauth/disassoc frames yet", "");
@@ -279,10 +332,11 @@ void WifiGuardianScreen::save_csv() {
     if (loot_path_.empty()) {
         return;
     }
-    std::string csv = "source,bssid,deauth_frames,disassoc_frames,rssi_dbm\n";
+    std::string csv = "source,bssid,deauth_frames,disassoc_frames,rssi_dbm,flood,rate_per_sec\n";
     for (const auto& alert : alerts_) {
-        csv += csv_quote(alert.source) + "," + csv_quote(alert.bssid) + "," + std::to_string(alert.deauth) + "," +
-               std::to_string(alert.disassoc) + "," + std::to_string(alert.rssi) + "\n";
+        csv += csv_quote(alert.source) + "," + csv_quote(alert.bssid) + "," + std::to_string(alert.deauth) +
+               "," + std::to_string(alert.disassoc) + "," + std::to_string(alert.rssi) + "," +
+               (alert.flood ? "true" : "false") + "," + std::to_string(alert.rate) + "\n";
     }
     platform::write_loot_text(loot_path_, csv);
 }

@@ -7,6 +7,7 @@
 #include "base_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 #include "theme.h"
 
@@ -82,7 +83,7 @@ lv_group_t* BaseScreen::group() const {
 
 void BaseScreen::set_title(const std::string& title) {
     if (title_bar_) {
-        title_bar_->set_title(title);
+        title_bar_->set_title(app::i18n::tr(title));
     }
 }
 

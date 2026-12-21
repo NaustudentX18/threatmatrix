@@ -46,13 +46,30 @@ void ScreenManager::start() {
         return;
     }
 
-    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto context = std::unique_ptr<screen::ShellContext>(
+        new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = std::make_unique<screen::RootScreen>(*context);
     push(std::move(screen), std::move(context));
 }
 
+void ScreenManager::restart() {
+    lv_obj_t* scratch = lv_obj_create(nullptr);
+    lv_screen_load(scratch);
+    while (!stack_.empty()) {
+        auto entry = std::move(stack_.back());
+        stack_.pop_back();
+        if (entry.screen) {
+            entry.screen->on_close();
+            entry.screen.reset();
+        }
+    }
+    lv_obj_delete(scratch);
+    start();
+}
+
 void ScreenManager::push_category(std::size_t category_index) {
-    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto context = std::unique_ptr<screen::ShellContext>(
+        new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = std::make_unique<screen::CategoryScreen>(*context, category_index);
     push(std::move(screen), std::move(context));
 }
@@ -83,19 +100,22 @@ void ScreenManager::push_shell_entry(std::size_t entry_index) {
         return;
     }
 
-    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto context = std::unique_ptr<screen::ShellContext>(
+        new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = entries[entry_index].factory(*context);
     push(std::move(screen), std::move(context));
 }
 
 void ScreenManager::push_pin_lock() {
-    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto context = std::unique_ptr<screen::ShellContext>(
+        new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = std::make_unique<screen::PinLockScreen>(*context);
     push(std::move(screen), std::move(context));
 }
 
 void ScreenManager::push_first_run(std::function<void()> on_acknowledge) {
-    auto context = std::unique_ptr<screen::ShellContext>(new screen::ShellContext{view_model_, assets_, *this, settings_});
+    auto context = std::unique_ptr<screen::ShellContext>(
+        new screen::ShellContext{view_model_, assets_, *this, settings_});
     auto screen = std::make_unique<screen::FirstRunScreen>(*context, std::move(on_acknowledge));
     push(std::move(screen), std::move(context));
 }

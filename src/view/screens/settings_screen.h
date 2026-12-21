@@ -40,6 +40,7 @@ private:
         kRowBrightness,
         kRowScreenTimeout,
         kRowRotation,
+        kRowLanguage,
         kRowPin,
         kRowLootExport,
         kRowWifi,

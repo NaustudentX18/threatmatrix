@@ -53,17 +53,24 @@ hub's known-good sysroot and cache rather than a fresh FetchContent pull.
 
 ## Framebuffer and input
 
-`APP_FRAMEBUFFER_DEVICE` currently defaults to `/dev/fb0`. That is a known gap
-(ROADMAP Epic 0): the app must scan `/proc/fb` for the panel
-(`mipi`/`panel`/`lcd`, excluding `hdmi`) and honour `LV_LINUX_FBDEV_DEVICE`.
-Until that lands, set the variable explicitly for device runs:
-
-```sh
-cmake --preset cp0-cross -DAPP_FRAMEBUFFER_DEVICE=/dev/fbN
-```
+The device build resolves the panel at startup: `LV_LINUX_FBDEV_DEVICE` wins,
+then `/proc/fb` is scanned for `mipi`/`panel`/`lcd` (excluding `hdmi`), and
+`APP_FRAMEBUFFER_DEVICE` is only the last-resort fallback. On FogoPuter this
+selects `/dev/fb0` (`panel-mipi-dbid`). You can still override at configure
+time with `-DAPP_FRAMEBUFFER_DEVICE=/dev/fbN`.
 
 `APP_KEY_INPUT_DEVICE` overrides the evdev keyboard path; the default is the
 TCA8418 keypad node (`/dev/input/by-path/platform-3f804000.i2c-event`).
+
+## Tests
+
+```sh
+ctest --preset linux-x86-64-dbg --output-on-failure
+```
+
+The cross build needs the shared CM0 BSP sysroot (`CM0_SDK_ROOT`, normally
+`~/.local/share/cpz/sdk` via `cpz-cmake`); hosted CI runs format + desktop
+build + host tests, while the AArch64 package is produced locally with the BSP.
 
 ## Useful options
 

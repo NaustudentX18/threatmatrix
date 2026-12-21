@@ -72,6 +72,57 @@ jobs:
       - name: Build
         run: cmake --build --preset linux-x86-64-dbg
 
-      # Hook for the test suite added in a follow-up change:
-      # - name: Test
-      #   run: ctest --preset linux-x86-64-dbg --output-on-failure
+      - name: Test
+        run: ctest --preset linux-x86-64-dbg --output-on-failure
+
+  cross-package:
+    name: cross package (AArch64 .deb)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross toolchain and packaging deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            ninja-build \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
+            dpkg-dev \
+            file \
+            libpng-dev \
+            zlib1g-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CMake 3.31
+        run: |
+          pip install "cmake~=3.31"
+          cmake --version
+
+      - name: Cross build and package
+        # The cp0-cross toolchain downloads the public CM0 BSP sysroot
+        # (sdk_bsp.tar.gz) and FetchContent downloads LVGL/fmt as needed.
+        run: cmake --workflow --preset cp0-cross-package
+
+      - name: Inspect package
+        run: |
+          set -eu
+          DEB=$(ls -1 dist/threatmatrix_*_arm64.deb | head -1)
+          test -n "$DEB"
+          ls -l "$DEB"
+          dpkg-deb -I "$DEB"
+          dpkg-deb -c "$DEB" | grep -E 'usr/bin/threatmatrix|APPLaunch/applications/threatmatrix.desktop|threatmatrix.png'
+          file build/cp0-cross/Release/threatmatrix
+          mkdir -p dist/ci-artifact
+          cp "$DEB" dist/ci-artifact/
+          (cd dist/ci-artifact && sha256sum ./*.deb > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: threatmatrix-aarch64-deb
+          path: dist/ci-artifact/
+          if-no-files-found: error

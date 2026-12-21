@@ -7,6 +7,7 @@
 #include "settings_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 #include "device_status.h"
 #include "sha256.h"
@@ -33,7 +34,7 @@ model::AccentThemeId to_model_theme(view::AccentTheme id) {
 
 std::string timeout_label(int32_t seconds) {
     if (seconds <= 0) {
-        return "Never";
+        return app::i18n::tr("Never");
     }
     if (seconds < 60) {
         return std::to_string(seconds) + " s";
@@ -43,31 +44,31 @@ std::string timeout_label(int32_t seconds) {
 
 std::string wifi_label(const platform::DeviceStatus& status) {
     if (!status.wifi_present) {
-        return "Not present";
+        return app::i18n::tr("Not present");
     }
     if (!status.wifi_connected) {
-        return "Not connected";
+        return app::i18n::tr("Not connected");
     }
     if (status.wifi_strength_percent < 0) {
-        return "Connected";
+        return app::i18n::tr("Connected");
     }
-    return "Connected " + std::to_string(status.wifi_strength_percent) + "%";
+    return app::i18n::tr("Connected") + " " + std::to_string(status.wifi_strength_percent) + "%";
 }
 
 std::string ethernet_label(const platform::DeviceStatus& status) {
     if (!status.ethernet_present) {
-        return "Not present";
+        return app::i18n::tr("Not present");
     }
-    return status.ethernet_connected ? "Connected" : "Not connected";
+    return status.ethernet_connected ? app::i18n::tr("Connected") : app::i18n::tr("Not connected");
 }
 
 std::string battery_label(const platform::DeviceStatus& status) {
     if (!status.battery_present) {
-        return "Not present";
+        return app::i18n::tr("Not present");
     }
     const std::string charge =
-        status.battery_percent >= 0 ? std::to_string(status.battery_percent) + "%" : "Unknown";
-    return status.battery_charging ? "Charging " + charge : charge;
+        status.battery_percent >= 0 ? std::to_string(status.battery_percent) + "%" : app::i18n::tr("Unknown");
+    return status.battery_charging ? app::i18n::tr("Charging") + " " + charge : charge;
 }
 
 } // namespace
@@ -90,23 +91,24 @@ void SettingsScreen::build_content(lv_obj_t* content) {
 
     list_ = std::make_unique<view::widgets::FocusList>(content, view_model(), assets(), group());
     list_->build();
-    list_->add_header("APPEARANCE");
-    list_->add_row("Colour mode", "", true, view::ICON_MOON);
-    list_->add_row("Accent theme", "", true, view::ICON_WAVE);
-    list_->add_row("Brightness", "", true, view::ICON_SUN);
-    list_->add_row("Screen timeout", "", true, view::ICON_ARROW_CLOCKWISE);
-    list_->add_row("Rotation", "", true, view::ICON_ARROW_CLOCKWISE);
-    list_->add_header("SECURITY");
-    list_->add_row("PIN lock", "", true, view::ICON_LOCK);
-    list_->add_header("DATA");
-    list_->add_row("Loot export", "", true, view::ICON_DOWNLOAD);
+    list_->add_header(app::i18n::tr("APPEARANCE"));
+    list_->add_row(app::i18n::tr("Colour mode"), "", true, view::ICON_MOON);
+    list_->add_row(app::i18n::tr("Accent theme"), "", true, view::ICON_WAVE);
+    list_->add_row(app::i18n::tr("Brightness"), "", true, view::ICON_SUN);
+    list_->add_row(app::i18n::tr("Screen timeout"), "", true, view::ICON_ARROW_CLOCKWISE);
+    list_->add_row(app::i18n::tr("Rotation"), "", true, view::ICON_ARROW_CLOCKWISE);
+    list_->add_row(app::i18n::tr("Language"), "", true, view::ICON_GLOBE);
+    list_->add_header(app::i18n::tr("SECURITY"));
+    list_->add_row(app::i18n::tr("PIN lock"), "", true, view::ICON_LOCK);
+    list_->add_header(app::i18n::tr("DATA"));
+    list_->add_row(app::i18n::tr("Loot export"), "", true, view::ICON_DOWNLOAD);
     // Device info is read-only (adjust() ignores these rows) but must stay
     // focusable: the list only scrolls when a row takes focus, so a disabled
     // row below the fold could never be brought into view on the panel.
-    list_->add_header("DEVICE");
-    list_->add_row("Wi-Fi", "", true, view::ICON_WIFI_HIGH);
-    list_->add_row("Ethernet", "", true, view::ICON_ETHERNET);
-    list_->add_row("Battery", "", true, view::ICON_BAT_FULL);
+    list_->add_header(app::i18n::tr("DEVICE"));
+    list_->add_row(app::i18n::tr("Wi-Fi"), "", true, view::ICON_WIFI_HIGH);
+    list_->add_row(app::i18n::tr("Ethernet"), "", true, view::ICON_ETHERNET);
+    list_->add_row(app::i18n::tr("Battery"), "", true, view::ICON_BAT_FULL);
 
     list_->set_on_adjust([this](int32_t index, int direction) { adjust(index, direction); });
     list_->set_on_activate([this](int32_t index) { adjust(index, 1); });
@@ -129,8 +131,8 @@ void SettingsScreen::adjust(int32_t index, int direction) {
     switch (index) {
     case kRowColorMode:
         commit([](model::Settings& next) {
-            next.color_mode = next.color_mode == model::ColorMode::Dark ? model::ColorMode::Light
-                                                                       : model::ColorMode::Dark;
+            next.color_mode =
+                next.color_mode == model::ColorMode::Dark ? model::ColorMode::Light : model::ColorMode::Dark;
         });
         break;
     case kRowAccentTheme:
@@ -159,6 +161,11 @@ void SettingsScreen::adjust(int32_t index, int direction) {
                 model::cycle_supported_value(model::supported_rotations(), next.rotation_degrees, direction);
         });
         break;
+    case kRowLanguage:
+        commit([direction](model::Settings& next) {
+            next.language = app::i18n::cycle_language(next.language, direction);
+        });
+        break;
     case kRowPin:
         open_pin_prompt(!context_.settings.settings().pin_enabled);
         break;
@@ -185,13 +192,15 @@ void SettingsScreen::refresh() {
     }
 
     const auto& settings = context_.settings.settings();
-    list_->set_row_value(kRowColorMode, settings.dark_mode() ? "Dark" : "Light");
+    list_->set_row_value(kRowColorMode, app::i18n::tr(settings.dark_mode() ? "Dark" : "Light"));
     list_->set_row_value(kRowAccentTheme, view::accent_theme_label(to_view_theme(settings.accent_theme)));
     list_->set_row_value(kRowBrightness, std::to_string(settings.brightness_percent) + "%");
     list_->set_row_value(kRowScreenTimeout, timeout_label(settings.screen_timeout_seconds));
     list_->set_row_value(kRowRotation, std::to_string(settings.rotation_degrees) + " deg");
-    list_->set_row_value(kRowPin, settings.pin_enabled ? "On" : "Off");
-    list_->set_row_value(kRowLootExport, settings.export_dest.empty() ? "Not set" : settings.export_dest);
+    list_->set_row_value(kRowLanguage, app::i18n::language_label(settings.language));
+    list_->set_row_value(kRowPin, app::i18n::tr(settings.pin_enabled ? "On" : "Off"));
+    list_->set_row_value(kRowLootExport,
+                         settings.export_dest.empty() ? app::i18n::tr("Not set") : settings.export_dest);
 
     const auto status = platform::read_device_status();
     list_->set_row_value(kRowWifi, wifi_label(status));
@@ -205,8 +214,8 @@ void SettingsScreen::open_pin_prompt(bool disabling) {
     lv_textarea_set_password_mode(prompt_input_, true);
     lv_textarea_set_max_length(prompt_input_, 4);
     lv_textarea_set_accepted_chars(prompt_input_, "0123456789");
-    lv_label_set_text(prompt_label_, prompt_disabling_ ? "Enter current PIN to disable lock"
-                                                        : "Set a 4-digit PIN");
+    lv_label_set_text(prompt_label_,
+                      prompt_disabling_ ? "Enter current PIN to disable lock" : "Set a 4-digit PIN");
     lv_label_set_text(prompt_hint_, "ENTER confirm  ESC cancel");
     lv_textarea_set_text(prompt_input_, "");
     open_prompt();

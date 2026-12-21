@@ -101,13 +101,18 @@ and write-tests with a short-lived probe file. `platform::capability_monitor()`
 caches results; the shell invalidates it when a category or module opens so
 hotplug is picked up.
 
-`wifi_inject` is never reported available by this build: injection cannot be
-proven without transmitting, and no verified self-test exists yet (M0). The
-three Bluetooth gates are unavailable for the same reason: an adapter plus
-BlueZ 5.55 or newer does not prove the adapter can scan or advertise, or that
-GATT operations succeed. A probe reports a capability only when it observed
-it, and a probe whose command failed says so instead of blaming the hardware.
-Do not add a flag that forces a capability on.
+`wifi_inject` is available only after the explicit `aireplay-ng --test`
+self-test wrote a marker bound to the dedicated radio's interface, PHY and
+MAC (`iface=... phy=... mac=...`); a different adapter or swapped dongle
+cannot inherit it, and a failed re-test clears the marker. `WifiMonitor` and
+`WifiAp` probe only the dedicated (non-uplink) radio's PHY via
+`/sys/class/net/<iface>/phy80211` + `iw phy <phy> info`; aggregate `iw list`
+is not used for gating. `BleAdv`/`BleGatt` still require live verification;
+`Serial`, `Gps`, `Nfc`, `Cc1101` and `Nrf24` probe real device/sysfs metadata
+and report "detected but unverified" or "NO MODULE DETECTED" honestly. A probe
+reports a capability only when it observed it, and a probe whose command
+failed says so instead of blaming the hardware. Do not add a flag that forces
+a capability on.
 
 ## Settings
 

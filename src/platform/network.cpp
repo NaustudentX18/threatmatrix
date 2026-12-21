@@ -105,12 +105,24 @@ std::string pick_wireless_interface() {
 std::string pick_monitor_interface() {
     const std::vector<std::string> interfaces = wireless_interfaces();
     const std::string uplink = default_route_interface();
+    std::string fallback;
     for (const auto& iface : interfaces) {
-        if (iface != uplink) {
-            return iface;
+        if (iface == uplink) {
+            continue;
         }
+        // Prefer the base (managed) radio over an already-existing monitor
+        // VIF, but still return a monitor VIF when nothing else exists.
+        std::ifstream type_file(std::filesystem::path("/sys/class/net") / iface / "type");
+        int type = 0;
+        if (type_file >> type && (type == 801 || type == 803)) {
+            if (fallback.empty()) {
+                fallback = iface;
+            }
+            continue;
+        }
+        return iface;
     }
-    return {};
+    return fallback;
 }
 
 std::string local_ipv4_cidr(const std::string& iface) {
@@ -154,6 +166,72 @@ std::string local_ipv4_cidr(const std::string& iface) {
         }
         result = std::string(network_ip) + "/" + std::to_string(prefix);
         break;
+    }
+    freeifaddrs(addresses);
+    return result;
+}
+
+std::string parse_phy_name(const std::string& link_target) {
+    if (link_target.empty()) {
+        return {};
+    }
+    const std::filesystem::path path(link_target);
+    const std::string name = path.filename().string();
+    return is_valid_phy_name(name) ? name : std::string();
+}
+
+bool is_valid_phy_name(const std::string& phy) {
+    if (phy.size() < 4 || phy.size() > 16 || phy.rfind("phy", 0) != 0) {
+        return false;
+    }
+    for (std::size_t index = 3; index < phy.size(); ++index) {
+        if (!std::isdigit(static_cast<unsigned char>(phy[index]))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string wireless_phy_name(const std::string& iface) {
+    if (!is_valid_interface_name(iface)) {
+        return {};
+    }
+    const std::filesystem::path link = std::filesystem::path("/sys/class/net") / iface / "phy80211";
+    std::error_code error;
+    const std::filesystem::path resolved = std::filesystem::canonical(link, error);
+    if (!error && !resolved.empty()) {
+        return parse_phy_name(resolved.string());
+    }
+    error.clear();
+    const std::filesystem::path target = std::filesystem::read_symlink(link, error);
+    if (!error && !target.empty()) {
+        return parse_phy_name(target.string());
+    }
+    return {};
+}
+
+std::string local_ipv4_address(const std::string& iface) {
+    if (iface.empty()) {
+        return {};
+    }
+    ifaddrs* addresses = nullptr;
+    if (getifaddrs(&addresses) != 0 || addresses == nullptr) {
+        return {};
+    }
+    std::string result;
+    for (ifaddrs* entry = addresses; entry != nullptr; entry = entry->ifa_next) {
+        if (!entry->ifa_addr || entry->ifa_addr->sa_family != AF_INET) {
+            continue;
+        }
+        if (entry->ifa_name == nullptr || iface != entry->ifa_name) {
+            continue;
+        }
+        const auto* addr = reinterpret_cast<const sockaddr_in*>(entry->ifa_addr);
+        char ip[INET_ADDRSTRLEN]{};
+        if (inet_ntop(AF_INET, &addr->sin_addr, ip, sizeof(ip))) {
+            result = ip;
+            break;
+        }
     }
     freeifaddrs(addresses);
     return result;

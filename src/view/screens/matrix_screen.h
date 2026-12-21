@@ -25,25 +25,29 @@ namespace screen {
 // fed by the deterministic synthetic source (labelled SYNTHETIC on screen - no
 // RF front-end is attached, so the UI never pretends it is measured data).
 class MatrixScreen : public ModuleScreen {
-  public:
+public:
     explicit MatrixScreen(ModuleContext& context);
     ~MatrixScreen() override;
 
-  protected:
+protected:
     void start_module() override;
     void stop_module() override;
     void build_module(lv_obj_t* module_area) override;
 
-  private:
+private:
     void tick_feed();
     void tick_iw();
     void start_iw_poll();
     void on_iw_update(const std::string& text, bool exited);
     void refresh_rssi_label();
+    void toggle_focus();
+    void apply_layout();
+    void create_plot_widgets();
 
     static void feed_timer_cb(lv_timer_t* timer);
     static void iw_timer_cb(lv_timer_t* timer);
     static void iw_output_trampoline(void* owner, const std::string& text, bool exited);
+    static void key_cb(lv_event_t* event);
 
     model::SyntheticFeed synthetic_;
     model::SpectrumPipeline pipeline_;
@@ -57,6 +61,10 @@ class MatrixScreen : public ModuleScreen {
     std::unique_ptr<view::widgets::RssiChart> rssi_chart_;
     lv_obj_t* rssi_label_{nullptr};
     lv_obj_t* rf_label_{nullptr};
+    lv_obj_t* axis_label_{nullptr};
+    lv_obj_t* focus_target_{nullptr};
+    lv_obj_t* module_area_{nullptr};
+    bool focus_mode_{false};
 
     std::vector<float> sample_buffer_;
     std::string interface_;

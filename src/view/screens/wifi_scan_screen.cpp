@@ -63,7 +63,8 @@ std::string json_escape(const std::string& value) {
 
 } // namespace
 
-WifiScanScreen::WifiScanScreen(ModuleContext& context) : ModuleScreen(context) {}
+WifiScanScreen::WifiScanScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 WifiScanScreen::~WifiScanScreen() {
     stop_module();
@@ -83,9 +84,9 @@ void WifiScanScreen::start_module() {
     if (status_label_) {
         lv_label_set_text(status_label_, ("Scanning " + interface_ + " ...").c_str());
     }
-    const std::string script =
-        "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; ip link set " + interface_ +
-        " up 2>/dev/null || true; timeout 30 iw dev " + interface_ + " scan 2>&1";
+    const std::string script = "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; ip link set " +
+                               interface_ + " up 2>/dev/null || true; timeout 30 iw dev " + interface_ +
+                               " scan 2>&1";
     if (!runner_.start({"/bin/sh", "-c", script}, &WifiScanScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start iw scan.");
     }
@@ -153,11 +154,16 @@ void WifiScanScreen::populate() {
     std::sort(aps_.begin(), aps_.end(), [](const model::ApInfo& a, const model::ApInfo& b) {
         return a.signal_dbm > b.signal_dbm;
     });
+    twins_ = model::detect_evil_twins(aps_);
     if (!list_) {
         return;
     }
     list_->clear();
     for (const auto& ap : aps_) {
+        const bool suspicious =
+            std::any_of(twins_.begin(), twins_.end(), [&](const model::EvilTwinFinding& f) {
+                return f.suspicious_bssid == ap.bssid && f.ssid == ap.ssid;
+            });
         const std::string title = ap.ssid.empty() ? "(hidden)" : ap.ssid;
         std::ostringstream value;
         if (ap.channel > 0) {
@@ -167,7 +173,12 @@ void WifiScanScreen::populate() {
         if (ap.wps) {
             value << " WPS";
         }
-        list_->add_row(title, value.str(), true, ap.ssid.empty() ? view::ICON_WIFI_NONE : view::ICON_WIFI_HIGH);
+        if (suspicious) {
+            value << " !EVIL TWIN";
+        }
+        const char* glyph =
+            suspicious ? view::ICON_SHIELD : (ap.ssid.empty() ? view::ICON_WIFI_NONE : view::ICON_WIFI_HIGH);
+        list_->add_row(title, value.str(), true, glyph);
     }
     if (aps_.empty()) {
         if (status_label_) {
@@ -196,10 +207,10 @@ void WifiScanScreen::save_results() {
                std::to_string(ap.freq_mhz) + "," + std::to_string(ap.signal_dbm) + "," +
                csv_quote(ap.security) + "," + (ap.wps ? "true" : "false") + "\n";
         jsonl += "{\"bssid\":\"" + json_escape(ap.bssid) + "\",\"ssid\":\"" + json_escape(ap.ssid) +
-                 "\",\"channel\":" + std::to_string(ap.channel) + ",\"freq_mhz\":" +
-                 std::to_string(ap.freq_mhz) + ",\"signal_dbm\":" + std::to_string(ap.signal_dbm) +
-                 ",\"security\":\"" + json_escape(ap.security) + "\",\"wps\":" + (ap.wps ? "true" : "false") +
-                 "}\n";
+                 "\",\"channel\":" + std::to_string(ap.channel) +
+                 ",\"freq_mhz\":" + std::to_string(ap.freq_mhz) +
+                 ",\"signal_dbm\":" + std::to_string(ap.signal_dbm) + ",\"security\":\"" +
+                 json_escape(ap.security) + "\",\"wps\":" + (ap.wps ? "true" : "false") + "}\n";
     }
     const std::string csv_path = platform::new_loot_path("wifi", "wifi_scan", ".csv");
     const std::string json_path = platform::new_loot_path("wifi", "wifi_scan", ".jsonl");
@@ -207,8 +218,10 @@ void WifiScanScreen::save_results() {
     platform::write_loot_text(json_path, jsonl);
 
     if (status_label_) {
-        const std::string text =
-            std::to_string(aps_.size()) + " APs on " + interface_ + " (saved to Loot)";
+        std::string text = std::to_string(aps_.size()) + " APs on " + interface_ + " (saved to Loot)";
+        if (!twins_.empty()) {
+            text += "  " + std::to_string(twins_.size()) + " suspicious";
+        }
         lv_label_set_text(status_label_, text.c_str());
     }
 }
@@ -218,10 +231,15 @@ void WifiScanScreen::show_detail(int32_t index) {
         return;
     }
     const auto& ap = aps_[static_cast<std::size_t>(index)];
+    const auto twin = std::find_if(twins_.begin(), twins_.end(), [&](const model::EvilTwinFinding& f) {
+        return f.suspicious_bssid == ap.bssid && f.ssid == ap.ssid;
+    });
+    const std::string extra =
+        twin != twins_.end() ? ("\n! EVIL TWIN suspect: secured AP " + twin->secured_bssid) : std::string();
     char buffer[512]{};
     std::snprintf(buffer,
                   sizeof(buffer),
-                  "SSID: %s\nBSSID: %s\nChannel: %d  (%d MHz)\nSignal: %d dBm\nSecurity: %s%s\nSaved: %s",
+                  "SSID: %s\nBSSID: %s\nChannel: %d  (%d MHz)\nSignal: %d dBm\nSecurity: %s%s%s\nSaved: %s",
                   ap.ssid.empty() ? "(hidden)" : ap.ssid.c_str(),
                   ap.bssid.c_str(),
                   ap.channel,
@@ -229,6 +247,7 @@ void WifiScanScreen::show_detail(int32_t index) {
                   ap.signal_dbm,
                   ap.security.c_str(),
                   ap.wps ? "  WPS" : "",
+                  extra.c_str(),
                   platform::loot_root().c_str());
     lv_label_set_text(detail_label_, buffer);
     lv_obj_remove_flag(detail_label_, LV_OBJ_FLAG_HIDDEN);

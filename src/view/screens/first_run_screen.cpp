@@ -7,6 +7,7 @@
 #include "first_run_screen.h"
 
 #include "asset_manager.h"
+#include "i18n.h"
 #include "bindings.h"
 
 namespace screen {
@@ -18,7 +19,7 @@ FirstRunScreen::FirstRunScreen(ShellContext& context, std::function<void()> on_a
 }
 
 void FirstRunScreen::build_content(lv_obj_t* content) {
-    set_title("Authorized use");
+    set_title(app::i18n::tr("Authorized use"));
     set_nav_hints({
         {"ENTER", "Accept"},
         {"ESC", "Exit"},
@@ -30,10 +31,17 @@ void FirstRunScreen::build_content(lv_obj_t* content) {
     lv_obj_align(notice, LV_ALIGN_TOP_MID, 0, 4);
     const lv_font_t* font = assets().load_standard_font(10, app::StandardFontWeight::Regular);
     lv_obj_set_style_text_font(notice, font ? font : &lv_font_montserrat_10, 0);
-    lv_label_set_text(notice,
-                      "Use only on systems you own or are authorized to test. "
-                      "Transmitting modules stay locked until the hardware is detected and you "
-                      "confirm authorization for the session. Captures stay on this device.");
+    const std::string notice_text =
+        app::i18n::active_language() == model::Language::Japanese
+            ? "所有またはテスト許可を得たシステムにのみ使用してください。送信モジュールはハードウェア検出とセ"
+              "ッションごとの許可確認までロックされます。キャプチャはこのデバイスに保存されます。"
+            : (app::i18n::active_language() == model::Language::SimplifiedChinese
+                   ? "仅可用于您拥有或已获授权测试的系统。发射模块在检测到硬件并确认本次会话授权前保持锁定。"
+                     "捕获文件保存在本设备。"
+                   : "Use only on systems you own or are authorized to test. "
+                     "Transmitting modules stay locked until the hardware is detected and you "
+                     "confirm authorization for the session. Captures stay on this device.");
+    lv_label_set_text(notice, notice_text.c_str());
     reactive::bind_theme(notice, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
     auto* row_holder = lv_obj_create(content);
@@ -44,7 +52,7 @@ void FirstRunScreen::build_content(lv_obj_t* content) {
 
     list_ = std::make_unique<view::widgets::FocusList>(row_holder, view_model(), assets(), group());
     list_->build();
-    list_->add_row("I am authorized to test");
+    list_->add_row(app::i18n::tr("I am authorized to test"));
     list_->set_on_activate([this](int32_t) {
         if (on_acknowledge_) {
             on_acknowledge_();

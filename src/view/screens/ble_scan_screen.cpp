@@ -73,7 +73,8 @@ bool bluetooth_adapter_present() {
 
 } // namespace
 
-BleScanScreen::BleScanScreen(ModuleContext& context) : ModuleScreen(context) {}
+BleScanScreen::BleScanScreen(ModuleContext& context) : ModuleScreen(context) {
+}
 
 BleScanScreen::~BleScanScreen() {
     stop_module();
@@ -90,13 +91,30 @@ void BleScanScreen::start_module() {
     }
     output_.clear();
     set_state(State::Running, "");
+    std::string helper = assets().resolve("scripts/ble_scan.py").string();
+    if (!std::filesystem::exists(helper)) {
+        helper = "/usr/share/threatmatrix/scripts/ble_scan.py";
+    }
+    if (platform::binary_exists("python3") && std::filesystem::exists(helper)) {
+        if (status_label_) {
+            lv_label_set_text(status_label_, "Scanning BLE with advert decode (12s) ...");
+        }
+        if (!runner_.start({"python3", helper, "--seconds", "12"},
+                           &BleScanScreen::on_output_trampoline,
+                           this,
+                           {},
+                           true)) {
+            set_state(State::Failed, "Could not start BLE D-Bus scan.");
+        }
+        return;
+    }
     if (status_label_) {
-        lv_label_set_text(status_label_, "Scanning BLE (8s) ...");
+        lv_label_set_text(status_label_, "Scanning BLE (15s) ...");
     }
     const std::string script =
         "export PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"; "
         "rfkill unblock bluetooth 2>/dev/null; hciconfig hci0 up >/dev/null 2>&1; "
-        "btmgmt power on >/dev/null 2>&1; btmgmt le on >/dev/null 2>&1; timeout 8 btmgmt find 2>&1";
+        "btmgmt power on >/dev/null 2>&1; btmgmt le on >/dev/null 2>&1; timeout 15 btmgmt find 2>&1";
     if (!runner_.start({"/bin/sh", "-c", script}, &BleScanScreen::on_output_trampoline, this, {}, true)) {
         set_state(State::Failed, "Could not start btmgmt scan.");
     }
@@ -173,7 +191,14 @@ void BleScanScreen::populate() {
         if (!device.address_type.empty()) {
             value << " " << device.address_type;
         }
-        list_->add_row(title, value.str(), true, view::ICON_BLUETOOTH);
+        if (!device.beacon_type.empty()) {
+            value << " " << device.beacon_type;
+        }
+        if (device.tracker) {
+            value << " TRACKER";
+        }
+        const char* glyph = device.tracker ? view::ICON_SHIELD : view::ICON_BLUETOOTH;
+        list_->add_row(title, value.str(), true, glyph);
     }
     if (devices_.empty()) {
         if (status_label_) {
@@ -189,14 +214,17 @@ void BleScanScreen::populate() {
         return;
     }
     list_->focus_selected();
-    std::string csv = "address,name,rssi_dbm,address_type\n";
+    std::string csv = "address,name,rssi_dbm,address_type,beacon_type,tracker,advert_hex\n";
     std::string jsonl;
     for (const auto& device : devices_) {
-        csv += csv_quote(device.address) + "," + csv_quote(device.name) + "," + std::to_string(device.rssi) + "," +
-               csv_quote(device.address_type) + "\n";
-        jsonl += "{\"address\":\"" + json_escape(device.address) + "\",\"name\":\"" + json_escape(device.name) +
-                 "\",\"rssi_dbm\":" + std::to_string(device.rssi) + ",\"address_type\":\"" +
-                 json_escape(device.address_type) + "\"}\n";
+        csv += csv_quote(device.address) + "," + csv_quote(device.name) + "," + std::to_string(device.rssi) +
+               "," + csv_quote(device.address_type) + "," + csv_quote(device.beacon_type) + "," +
+               (device.tracker ? "true" : "false") + "," + csv_quote(device.advert_hex) + "\n";
+        jsonl += "{\"address\":\"" + json_escape(device.address) + "\",\"name\":\"" +
+                 json_escape(device.name) + "\",\"rssi_dbm\":" + std::to_string(device.rssi) +
+                 ",\"address_type\":\"" + json_escape(device.address_type) + "\",\"beacon_type\":\"" +
+                 json_escape(device.beacon_type) + "\",\"tracker\":" + (device.tracker ? "true" : "false") +
+                 ",\"advert_hex\":\"" + json_escape(device.advert_hex) + "\"}\n";
     }
     const std::string csv_path = platform::new_loot_path("ble", "ble_scan", ".csv");
     const std::string json_path = platform::new_loot_path("ble", "ble_scan", ".jsonl");
@@ -213,14 +241,22 @@ void BleScanScreen::show_detail(int32_t index) {
         return;
     }
     const auto& device = devices_[static_cast<std::size_t>(index)];
-    char buffer[384]{};
+    std::string extra;
+    if (!device.beacon_type.empty()) {
+        extra += "\nBeacon: " + device.beacon_type;
+    }
+    if (device.tracker) {
+        extra += "\nTRACKER DETECTED (AirTag/FindMy)";
+    }
+    char buffer[512]{};
     std::snprintf(buffer,
                   sizeof(buffer),
-                  "Address: %s\nType: %s\nName: %s\nRSSI: %d dBm\nLoot: %s",
+                  "Address: %s\nType: %s\nName: %s\nRSSI: %d dBm%s\nLoot: %s",
                   device.address.c_str(),
                   device.address_type.empty() ? "-" : device.address_type.c_str(),
                   device.name.empty() ? "(unknown)" : device.name.c_str(),
                   device.rssi,
+                  extra.c_str(),
                   platform::loot_root().c_str());
     lv_label_set_text(detail_label_, buffer);
     lv_obj_remove_flag(detail_label_, LV_OBJ_FLAG_HIDDEN);
