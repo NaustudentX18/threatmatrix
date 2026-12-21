@@ -68,8 +68,10 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Submission Result
 
-- Status: `not submitted`
-- Submitted at: TODO
-- Portal message: TODO
-- Actions URL: TODO
-- Tracking or pull-request URL: TODO
+- Status: `submitted — pull request open, awaiting CI/review`
+- Submitted at: 2026-12-21T22:30:52Z (UTC)
+- Portal message: "You don't have write access to CardputerZero/packages. Forking to your account... done. Uploading .deb to NaustudentX18/packages release 'czdev-buffer'... done. Creating pull request... done."
+- Actions URL: https://github.com/CardputerZero/packages/actions/runs/50801099431
+- Tracking or pull-request URL: https://github.com/CardputerZero/packages/pull/1852
+- Note: first release of a new package requires maintainer review; the store
+  asks for a short real-device video in the PR comments before merging.
